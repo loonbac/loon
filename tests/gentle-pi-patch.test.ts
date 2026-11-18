@@ -97,7 +97,7 @@ test('an anchor that is missing or repeated refuses instead of half-patching', (
 	if (!doubledResult.ok) assert.match(doubledResult.reason, /appears 2 time/);
 });
 
-test('the banner patch stops the install unless rose is asked for', () => {
+test('the banner patch never installs while LOON\'s source is readable', () => {
 	const banner = TARGETS.find((target) => target.file === 'extensions/startup-banner.ts')!;
 	const result = patchText(bannerFixture, banner);
 	assert.ok(result.ok);
@@ -105,15 +105,24 @@ test('the banner patch stops the install unless rose is asked for', () => {
 
 	assert.ok(text.includes(PATCH_MARKER));
 	assert.ok(text.includes('async function readLoonBannerSource()'));
+	// LOON owns every look it can name: its own header, the rose it paints itself, and off.
+	// Installing in any of them means gentle-pi takes the slot at session_start and paints a
+	// header LOON then has to reclaim; only an unreadable setting fails open to this banner.
 	assert.ok(
-		text.includes('if (loonBannerSource === "loon" || loonBannerSource === "off") return;'),
-		'the early return that keeps gentle-pi out of LOON\'s way is missing',
+		text.includes('if (loonBannerSource === "loon" || loonBannerSource === "rose" || loonBannerSource === "off") return;'),
+		'the early return lets gentle-pi install while LOON owns the header',
 	);
 	assert.ok(
 		text.indexOf('readLoonBannerSource') < text.indexOf(ANCHORS.bannerEvent),
 		'the helper must be declared before the session_start handler',
 	);
 	assert.ok(text.includes('loon-tui.json'), 'the source is read from LOON\'s own file');
+	// Fail-open, exactly where it belongs: no source at all (missing or unreadable file) must
+	// still let this banner paint, or an unpatched LOON is left with no header.
+	assert.ok(
+		text.includes('return typeof source === "string" ? source : undefined;'),
+		'the helper no longer fails open to gentle-pi when LOON\'s setting is unreadable',
+	);
 });
 
 test('the menu keeps gentle-pi\'s Banner loop and adds values, never a second row per setting', () => {
@@ -160,7 +169,16 @@ test('the real installed files still match the anchors, when they are here', () 
 			`${target.file} is ${state}: the anchors no longer match the installed build`,
 		);
 		if (state === 'clean') assert.ok(anchorsFit(text, target), 'an anchor is not exactly once');
-		if (state === 'patched-v1') assert.ok(!anchorsFit(text, target), 'a v1 file should not match the v2 anchors');
+		if (state === 'patched-v1') {
+			// A legacy digest classified the file, not the anchors: an older patch that only
+			// rewrote the text a replacement carries - extensions/startup-banner.ts changes the
+			// guard and nothing else - leaves every anchor in place. What a legacy file must
+			// still be is ours, and the anchors it should match are the ones its own edit set
+			// keeps, so a misclassified pristine file cannot pass here.
+			assert.ok(isMarked(text, target), target.file + ': a v1 file does not carry the patch marker');
+			const keepsAnchors = target.edits.every((edit) => edit.replacement.includes(edit.anchor));
+			assert.equal(anchorsFit(text, target), keepsAnchors, target.file + ': the v1 patch and its anchors disagree');
+		}
 	}
 });
 

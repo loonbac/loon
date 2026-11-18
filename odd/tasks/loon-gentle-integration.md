@@ -188,3 +188,10 @@ L7 — the defect and the decision:
   does not move it; the watchdog keeps defending it there.
 - `visual-customization.json` was changed for the frames and restored: sha
   `e7e7b652520db77bf6c7146a7771794f205b2589f1da1bf19282d5298fbe01f4` before and after.
+
+L8 — S9 above is **superseded** by `odd/tasks/live-rose-banner.md` (owner's request in L2
+there). LOON no longer releases the header when `source` is `rose`: it paints the rose
+itself, in the same slot and at the moment the setting changes. `source: off` still leaves
+pi its own header. The patched gentle-pi startup banner now returns for all three readable
+sources, so it cannot win the slot at startup either. This entry preserves the original
+decision as history; do not read S9 as current behavior.

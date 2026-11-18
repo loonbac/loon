@@ -1710,5 +1710,21 @@
 				"replacement": "\t\t// LOON banner patch: the phase change already asks for a redraw; it also tells Pi's\n\t\t// own loader row what the agent is doing, because under Herdr that row is the only\n\t\t// one speaking and a bare \"Working\" is not what gentle-pi reports. Outside Herdr\n\t\t// the row is hidden and a theme that is not LOON still paints the label in its\n\t\t// frame, so neither is touched.\n\t\toddPhaseRegistry.setRenderRequest(ctx.sessionManager.getSessionId(), () => {\n\t\t\tif (loonMarks() && keepNativeWorkingRow()) ctx.ui.setWorkingMessage?.(oddPhaseRegistry.label(ctx.sessionManager.getSessionId()));\n\t\t\ttui.requestRender();\n\t\t});"
 			}
 		]
+	},
+	{
+		"digest": "457d704282bdfc88a5e0a8be5e11ed8c",
+		"file": "extensions/startup-banner.ts",
+		"commit": "4.9.0-rose-guard",
+		"pristine": "4.9.0",
+		"edits": [
+			{
+				"anchor": "  pi.on(\"session_start\", async (_event, ctx) => {",
+				"replacement": "  // LOON banner patch: read the banner source from LOON's own settings file.\n  async function readLoonBannerSource(): Promise<string | undefined> {\n    try {\n      const { readFile } = await import(\"node:fs/promises\");\n      const { join } = await import(\"node:path\");\n      const { homedir } = await import(\"node:os\");\n      const home = process.env.PI_CODING_AGENT_DIR || join(homedir(), \".pi\", \"agent\");\n      const parsed: unknown = JSON.parse(await readFile(join(home, \"loon-tui.json\"), \"utf8\"));\n      if (typeof parsed !== \"object\" || parsed === null) return undefined;\n      const source = (parsed as Record<string, unknown>).source;\n      return typeof source === \"string\" ? source : undefined;\n    } catch {\n      return undefined;\n    }\n  }\n  pi.on(\"session_start\", async (_event, ctx) => {"
+			},
+			{
+				"anchor": "    const bannerConfig = await readBannerConfig();",
+				"replacement": "    const bannerConfig = await readBannerConfig();\n    // LOON banner patch: LOON owns the header in every source it can read. \"loon\" paints\n    // LOON's own header, \"rose\" is LOON painting the rose itself, and \"off\" means nothing\n    // paints - in all three this banner must not install, or it wins the slot at\n    // session_start and paints a blank header until LOON's watchdog reclaims it. Only a\n    // missing or unreadable setting leaves this banner in charge, which is the fail-open\n    // an unpatched LOON needs.\n    const loonBannerSource = await readLoonBannerSource();\n    if (loonBannerSource === \"loon\" || loonBannerSource === \"rose\" || loonBannerSource === \"off\") return;"
+			}
+		]
 	}
 ]

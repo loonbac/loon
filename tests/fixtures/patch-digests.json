@@ -34,8 +34,9 @@
 			]
 		},
 		"extensions/startup-banner.ts": {
-			"md5Patched": "c30e8e28c87adb61e24734c073b9aa94",
+			"md5Patched": "457d704282bdfc88a5e0a8be5e11ed8c",
 			"md5PatchedV1": [
+				"c30e8e28c87adb61e24734c073b9aa94",
 				"5d10cdb23b6c660d96bfd0d45f8a74df",
 				"79167d2ce9c12de796f7c751778d0b18"
 			]

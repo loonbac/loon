@@ -63,7 +63,7 @@ const SHELL_INIT_ADDITION = "\t\t\t// LOON banner patch v2: the banner source an
 
 
 const BANNER_CONFIG_ANCHOR = "    const bannerConfig = await readBannerConfig();";
-const BANNER_CONFIG_ADDITION = "    // LOON banner patch: LOON's own setting decides who paints the header. \"rose\"\n    // - and a missing setting, so an unpatched LOON keeps working - leaves this\n    // banner in charge; \"loon\" and \"off\" both mean it must not install.\n    const loonBannerSource = await readLoonBannerSource();\n    if (loonBannerSource === \"loon\" || loonBannerSource === \"off\") return;";
+const BANNER_CONFIG_ADDITION = "    // LOON banner patch: LOON owns the header in every source it can read. \"loon\" paints\n    // LOON's own header, \"rose\" is LOON painting the rose itself, and \"off\" means nothing\n    // paints - in all three this banner must not install, or it wins the slot at\n    // session_start and paints a blank header until LOON's watchdog reclaims it. Only a\n    // missing or unreadable setting leaves this banner in charge, which is the fail-open\n    // an unpatched LOON needs.\n    const loonBannerSource = await readLoonBannerSource();\n    if (loonBannerSource === \"loon\" || loonBannerSource === \"rose\" || loonBannerSource === \"off\") return;";
 
 const BANNER_EVENT_ANCHOR = "  pi.on(\"session_start\", async (_event, ctx) => {";
 const BANNER_EVENT_REPLACEMENT = "  // LOON banner patch: read the banner source from LOON's own settings file.\n  async function readLoonBannerSource(): Promise<string | undefined> {\n    try {\n      const { readFile } = await import(\"node:fs/promises\");\n      const { join } = await import(\"node:path\");\n      const { homedir } = await import(\"node:os\");\n      const home = process.env.PI_CODING_AGENT_DIR || join(homedir(), \".pi\", \"agent\");\n      const parsed: unknown = JSON.parse(await readFile(join(home, \"loon-tui.json\"), \"utf8\"));\n      if (typeof parsed !== \"object\" || parsed === null) return undefined;\n      const source = (parsed as Record<string, unknown>).source;\n      return typeof source === \"string\" ? source : undefined;\n    } catch {\n      return undefined;\n    }\n  }\n  pi.on(\"session_start\", async (_event, ctx) => {";
@@ -920,9 +920,10 @@ export const TARGETS: TargetSpec[] = [
 		file: 'extensions/startup-banner.ts',
 		md5: '7a1217b367cc94db2dbabb7405be2123',
 		// 4.7.0 rewrote the file around the anchors, so its patched bytes moved with it
-		// even though the guard itself did not change.
-		md5Patched: 'c30e8e28c87adb61e24734c073b9aa94',
-		md5PatchedV1: ['5d10cdb23b6c660d96bfd0d45f8a74df', '79167d2ce9c12de796f7c751778d0b18'],
+		// even though the guard itself did not change. The guard now covers every source
+		// LOON can read, so the patched bytes moved again.
+		md5Patched: '457d704282bdfc88a5e0a8be5e11ed8c',
+		md5PatchedV1: ['c30e8e28c87adb61e24734c073b9aa94', '5d10cdb23b6c660d96bfd0d45f8a74df', '79167d2ce9c12de796f7c751778d0b18'],
 		edits: [
 			{ anchor: BANNER_EVENT_ANCHOR, replacement: BANNER_EVENT_REPLACEMENT },
 			{ anchor: BANNER_CONFIG_ANCHOR, replacement: BANNER_CONFIG_ANCHOR + '\n' + BANNER_CONFIG_ADDITION },
