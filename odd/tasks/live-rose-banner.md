@@ -1,0 +1,33 @@
+# Rose en vivo y parche alineado con gentle-pi 4.9.0
+
+Reparación del cambio de `Banner source` sin reinicio y del ciclo de soporte del parche.
+Specs literales del dueño; la interpretación técnica queda registrada en el Log.
+
+## Specs
+
+S1. "repara eso porque me gustaria que funcione como yo te digo, que no sea al siguiente reinicio"
+S2. "deberia salir la rosa directamente"
+S3. "actualiza nuestro parche ya que medio raro que se haya actualizado y el banner siga saliendo sin problemas"
+S4. "si se actualiza gentle no deberia cargar nuestro plugin esperando a que lo reparemos cada que se actualiza para darle soporte"
+S5. "puse lo de rose y cuando lo marque no sale nada en pi como banner, revisar bien nuestra config"
+
+## Tasks
+
+T1 | S1-S2 | inline | 45ad2af | Hacer que gentle-pi repinte o retire su banner en vivo cuando cambia `source`, sin `session_start`. Resuelto haciendo que LOON pinte la rosa y conserve el hueco.
+T2 | S1 | inline | 7e4a996 | Reconstruir/actualizar las filas de `/gentle:customize` al cambiar `source`, para que `Banner rose` aparezca en el mismo menú.
+T3 | S2 | inline | 45ad2af | Hacer que elegir `rose` muestre la rosa de inmediato, sin reinicio ni `/reload`.
+T4 | S3 | inline | 7e4a996 | Reancolar y recomputar el parche para gentle-pi 4.9.0: pin, md5s, fixtures de digests y linaje (solo añadir).
+T5 | S4 | inline | 45ad2af | Quitar la dependencia de reparación manual ante actualizaciones de gentle-pi: conservar la autoreparación y evitar que un update deje el plugin sin pintar.
+T6 | S1-S5 | inline | — | Aplicar el parche a la instalación, correr pruebas, typecheck, `check` y comprobación visual del cambio en vivo.
+
+## Log
+
+L1 (dueño, verbatim): "revisa porque pasa esto, [Image#1] puse lo de rose y cuando lo marque no sale nada en pi como banner, revisar bien nuestra config"
+
+L2 (dueño, verbatim): "repara eso porque me gustaria que funcione como yo te digo, que no sea al siguiente reinicio, ademas tambien actualiza nuestro parche ya que medio raro que se haya actualizado y el banner siga saliendo sin problemas, deberia salir la rosa directamente ya que si se actualiza gentle no deberia cargar nuestro plugin esperando a que lo reparemos cada que se actualiza para darle soporte"
+
+L3: Diagnóstico verificado antes del cambio: `~/.pi/agent/loon-tui.json` ya decía `source: rose`, pero `~/.pi/gentle-ai/banner.json` tenía `showRose: false` y `showTextLogo: false`. El menú construye sus filas una sola vez (`gentle-shell.ts:3329-3455`) y gentle-pi solo instala su banner en `session_start` (`startup-banner.ts:676-712`). Parche aplicado, pin 4.8.0, instalado 4.9.0.
+
+L4: Evidencia de verificación: `npm test` 273/273 en verde, `npm run typecheck` limpio, `node --experimental-strip-types scripts/gentle-pi-patch.ts check` con los siete destinos en `patched` y pin 4.9.0. `apply` actualizó `extensions/gentle-shell.ts` sobre la copia prístina 4.9.0 y escribió el respaldo `~/.pi/agent/backups/gentle-pi-banner-patch-20261118164148`. Render de la rosa comprobado en terminal a 70 columnas; el menú instalado lleva los predicados `visible()` en `extensions/gentle-shell.ts:3372,3420,3432,3445,3455,3464`.
+
+L5: Límite de slice: `45ad2af` reúne el cambio propio de LOON (T1, T3, T5) y `7e4a996` el parche 4.9.0 con sus digests (T2, T4). El slice documental y de cierre va en el siguiente commit; no se publica nada fuera de la rama local.

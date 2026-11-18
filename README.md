@@ -195,11 +195,12 @@ modo que lo que elijas en `/gentle:customization` llega a esta cabecera.
 | `headerPlacement: below-input` | `visual-customization.json` | Mueve la **barra propia** de gentle-pi bajo el editor. El banner no se ve afectado: vive en el hueco de cabecera de pi y se queda arriba. |
 | `color: pink\|cyan\|yellow\|green` | `banner.json` | Sustituye el acento: caja, divisor, encabezados y marca. `text`, `muted` y `dim` siguen viniendo del tema. |
 | `showTextLogo` | `banner.json` | **No aplica.** Oculta el logotipo ASCII de gentle-pi, que este paquete no dibuja; la marca de Pi tiene su propio interruptor más abajo. Se lee, se valida y se ignora. |
-| `showRose` | `banner.json` | **No aplica.** LOON no tiene rosa. Se lee, se valida y se ignora. |
+| `showRose` | `banner.json` | **No gobierna la rosa.** Quien la pinta es `source: "rose"`; el flag se lee y se valida, pero no decide si aparece. |
 
-Las dos filas de `No aplica` son deliberadas. Esos flags los escribió un menú que gobierna
-el banner propio de gentle-pi, no la marca de Pi, así que respetarlos aquí borraría un
-glifo que este paquete dibuja y que alguien dimensionó a propósito.
+El primer `No aplica` es deliberado: ese flag lo escribió un menú que gobierna el banner
+propio de gentle-pi, no la marca de Pi, así que respetarlo aquí borraría un glifo que este
+paquete dibuja y que alguien dimensionó a propósito. La rosa, en cambio, sí es de LOON
+cuando `source` es `rose`, y aparece en el instante en que se elige esa fuente.
 
 Las lecturas son tolerantes a propósito. Un archivo ausente, un JSON malformado, un
 esquema de otra versión, una clave desconocida o un valor que no valida caen todos a la
@@ -310,15 +311,14 @@ node --experimental-strip-types scripts/gentle-pi-patch.ts apply
 node --experimental-strip-types scripts/gentle-pi-patch.ts revert
 ```
 
-Qué cambia, siete archivos, cada uno por una razón, contra **gentle-pi 4.8.0**. Son **53
-anclas**; frente a 4.7.0 solo se movieron dos, las dos en `extensions/gentle-shell.ts`: la
-línea que importa `lib/shell-prompt.ts` (ahora trae también `SHELL_PULSE_MS` y `workingTick`) y
-el `tick` del frame, que pasó de `this.tick` a `this.workingPhase()`. `lib/shell-prompt.ts`
-cambió de bytes sin mover ninguna ancla, y los otros cinco archivos son idénticos byte a byte
-a 4.7.0. Cada ancla movida está justificada en `odd/tasks/gentle-pi-menu-map.md` (qué cambió
-en ese punto de gentle-pi y por qué la nueva es el mismo sitio lógico). `check` nombra
-cualquier ancla que falte y el parche **se niega antes de escribir nada**: no hay aplicación
-parcial.
+Qué cambia, siete archivos, cada uno por una razón, contra **gentle-pi 4.9.0**. Son **54
+anclas**: las 53 probadas en 4.8.0 siguen en su sitio y se añadió una, el constructor de
+filas de `/gentle:customize`, para dar a cada fila un predicado `visible()` que la vista
+reevalúa en cada render. Frente a 4.8.0, solo `extensions/gentle-shell.ts` cambió de bytes;
+los otros seis archivos son idénticos. Cada ancla movida está justificada en
+`odd/tasks/gentle-pi-menu-map.md` y la nueva, en `odd/tasks/live-rose-banner.md`. `check`
+nombra cualquier ancla que falte y el parche **se niega antes de escribir nada**: no hay
+aplicación parcial.
 
 **Un `pi update` borra este parche, siempre; el arranque siguiente lo repone.** Al iniciar
 sesión LOON mira los marcadores: si están todos, no lanza ningún proceso; si falta alguno y el
@@ -329,16 +329,16 @@ y el arranque se limita a decirlo, con el archivo y el motivo. Eso es lo que imp
 actualización a medias o un `npm ci` en paralelo se conviertan en una escritura silenciosa
 sobre el paquete: solo se escribe cuando encaja entero.
 
-- `extensions/gentle-shell.ts`: `/gentle:customize` recibe una fila,
-  `Banner: loon` / `Banner: rose` / `Banner: off`, que cicla al seleccionar.
-  `Banner rose:` y `Banner text logo:` desaparecen; la fila del logotipo de texto sigue
-  alcanzable dentro de `rose`, donde todavía significa algo, y `Banner color:` sigue
-  funcionando en todos los estados (colorea su ilustración en `rose` y el acento de esta
-  cabecera en `loon`). Las filas del acento son `Banner color: theme (LOON)`, los cuatro
-  colores con nombre y `Banner color: wallpaper (LOON)`, y `Mark: on|off` es el
-  interruptor de la marca de Pi.
+- `extensions/gentle-shell.ts`: `/gentle:customize` recibe `Banner source:` con tres
+  valores explícitos (`loon`, `rose`, `off`). Las filas que solo gobiernan una fuente
+  llevan un predicado `visible()` que la vista vuelve a evaluar en cada render, así que
+  `Banner rose:` / `Banner text logo:`, los seis colores y `Mark:` aparecen y desaparecen
+  en el mismo menú, sin volver a abrirlo. La fila de `Banner color:` colorea la rosa en
+  `rose` y el acento de esta cabecera en `loon`; `Mark: on|off` sigue siendo el interruptor
+  de la marca de Pi.
 - `extensions/startup-banner.ts`: el banner de gentle-pi no instala su cabecera en `loon`
-  ni en `off`, así que nada se pelea por el hueco.
+  ni en `off`. En `rose` puede instalarse al arrancar, pero LOON pinta su propia rosa y se
+  queda con el hueco: no hay que esperar a que gentle-pi repinte en `session_start`.
 - `lib/visual-customize-view.ts`: la etiqueta de una fila se llama con el ancho que la
   fila realmente tiene, de modo que una etiqueta larga puede elegir una formulación más
   corta en lugar de quedar cortada a mitad de palabra. Sin esto, la vista no ofrece ningún
@@ -369,10 +369,10 @@ Semántica:
 | `source` | quién pinta |
 | --- | --- |
 | `loon` (por defecto) | esta cabecera; gentle-pi se queda fuera cuando está parcheado y pierde la carrera cuando no lo está |
-| `rose` | el banner de gentle-pi; LOON libera el hueco y nunca lo reclama |
+| `rose` | la rosa de LOON, pintada en el acto con el color de `banner.json` |
 | `off` | nadie: la cabecera propia de pi |
 
-La herramienta no exige que el archivo sea exactamente la compilación 4.8.0 contra la que
+La herramienta no exige que el archivo sea exactamente la compilación 4.9.0 contra la que
 fue escrita: exige que cada ancla aparezca exactamente una vez. Un cambio de gentle-pi que
 no toque ningún ancla no la detiene; uno que mueva un ancla sí, y entonces lo dice con el
 detalle de abajo. Además,
@@ -536,14 +536,15 @@ archivo tiene tres claves fijas, así que LOON mantiene las suyas aparte, en
 - `mark`: la marca de Pi, activada por defecto. Este es el interruptor de LOON, no el
   `showTextLogo` de gentle-pi: ese flag pertenece a otro banner y nunca llega a este
   glifo.
-- `source`: quién pinta el banner: `loon` (por defecto), `rose` u `off`. Lo escribe la
-  fila parcheada del menú de gentle-pi; sin el parche simplemente se queda en `loon`.
+- `source`: quién pinta el banner: `loon` (por defecto), `rose` u `off`. `rose` pinta la
+  rosa con el color de `banner.json`. Lo escribe la fila parcheada del menú de gentle-pi;
+  sin el parche simplemente se queda en `loon`.
 
 Con el parche aplicado, cada clave tiene su fila en `/gentle:customize`:
 
 | Fila | Qué escribe |
 | --- | --- |
-| `Banner: loon` / `rose` / `off` | `source` |
+| `Banner source: loon` / `rose` / `off` | `source` |
 | `Banner color: theme (LOON)` | `accent: "theme"` |
 | `Banner color: <color>` | `color` en `banner.json` y `accent: "banner"` |
 | `Banner color: wallpaper (LOON)` | `accent: "wallpaper"` |
@@ -562,7 +563,8 @@ renombrado), y un archivo ilegible significa los valores por defecto, nunca una 
 
 Dos límites que conviene conocer. Cambiar `headerPlacement` con pi en marcha deja la
 cabecera incorporada de pi arriba hasta el siguiente arranque, porque gentle-pi solo
-instala su banner al iniciar la sesión; el banner propio de LOON se mueve de inmediato.
+instala su barra al iniciar la sesión; tanto la cabecera de LOON como su rosa se mueven de
+inmediato.
 Y cuando gentle-pi no está instalado en absoluto, nada cambia: ni archivos, ni
 sobrescrituras, ni la cabecera de hoy.
 
@@ -593,7 +595,7 @@ gentle-pi se actualiza. La respuesta son dos reglas, y la primera es la que impo
   una compilación distinta de la probada se permite y se avisa:
 
   ```
-  gentle-pi 4.9.0: 53 anchors intact, version not tested (this patch was written against 4.8.0)
+  gentle-pi 5.0.0: 54 anchors intact, version not tested (this patch was written against 4.9.0)
   ```
 
 - **Si el cambio toca un ancla, el parche se rompe a propósito.** No aplica nada (salida
@@ -602,7 +604,7 @@ gentle-pi se actualiza. La respuesta son dos reglas, y la primera es la que impo
   ```
   lib/shell-bar.ts: not the build this patch was written against
     md5:      expected c5b38192…, found e119c8be…
-    version:  installed 4.9.0 · patch pinned to 4.8.0
+    version:  installed 5.0.0 · patch pinned to 4.9.0
     anchor:   scripts/gentle-pi-patch.ts:232 (shellBarStagesTail) occurs 0 time(s), expected 1
       expected: [brand, location, withProfile],
       found:    line 282: const withProfile = model.profile ? `${withEffort} …
@@ -619,7 +621,7 @@ reemplazo tiene que haber caído exactamente una vez.
 node --experimental-strip-types scripts/gentle-pi-patch.ts check
 ```
 
-Deshacer no depende del md5 de gentle-pi 4.8.0: cada respaldo guarda el archivo que había
+Deshacer no depende del md5 de gentle-pi 4.9.0: cada respaldo guarda el archivo que había
 antes y el md5 de lo que el parche escribió, así que `revert` devuelve exactamente el
 archivo que estaba ahí—aunque no fuera la versión probada—y se niega si lo instalado ya no
 es lo que este parche escribió, porque entonces lo que hay es de otra persona.
