@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { VERSION, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import type { Component, TUI } from '@earendil-works/pi-tui';
 import { renderBanner } from './lib/banner.ts';
+import { renderRoseBanner } from './lib/rose-banner.ts';
 import { watchConfigDirs } from './lib/config-watch.ts';
 import { repairPatchViaScript, type RepairReport } from './lib/patch-repair-write.ts';
 import {
@@ -230,6 +231,38 @@ interface HeaderDeps {
 	theme(): LoonTheme & { name?: string };
 	/** Shared with the watchdog: a render is the proof that we own the header. */
 	health: HeaderHealth;
+}
+
+interface RoseHeaderDeps {
+	snapshot(): HeaderSnapshot;
+	gentle(): GentleSettings;
+	theme(): LoonTheme & { name?: string };
+	health: HeaderHealth;
+}
+
+/** The rose is LOON's while `source` is `rose`, so it appears the moment the setting changes. */
+class RoseHeader implements Component {
+	private readonly deps: RoseHeaderDeps;
+
+	constructor(deps: RoseHeaderDeps) {
+		this.deps = deps;
+	}
+
+	render(width: number): string[] {
+		this.deps.health.lastRenderAt = Date.now();
+		const snapshot = this.deps.snapshot();
+		const gentle = this.deps.gentle();
+		const bannerRgb = gentle.accentColor === undefined ? undefined : ACCENT_RGB[gentle.accentColor];
+		return renderRoseBanner({
+			width,
+			version: snapshot.version,
+			model: snapshot.model,
+			cwd: snapshot.cwd,
+			palette: resolvePalette(this.deps.theme(), { accentRgb: bannerRgb }),
+		});
+	}
+
+	invalidate(): void {}
 }
 
 class LoonHeader implements Component {
@@ -453,12 +486,8 @@ export function createLoonExtension(pi: ExtensionAPI, deps: LoonDeps): void {
 		attached = 'none';
 	}
 
-	/** True when LOON paints at all: on, and asked for by gentle-pi's banner source. */
-	const loonPaints = () => state?.loon.enabled === true && state.loon.source === 'loon';
-
-	/** True when LOON should own the top slot right now. */
-	/** True when LOON should own the header slot: painting is the whole condition. */
-	const ownsTopSlot = () => loonPaints();
+	/** LOON owns the header for both looks it paints; only `off` gives the slot away. */
+	const ownsTopSlot = () => state?.loon.enabled === true && state.loon.source !== 'off';
 
 	/**
 	 * Paint with the settings already in hand. Never reads the files: the caller
@@ -471,21 +500,28 @@ export function createLoonExtension(pi: ExtensionAPI, deps: LoonDeps): void {
 		if (!snapshot) snapshot = takeSnapshot(pi, ctx);
 		const current = snapshot;
 
-		const header = (tui: TUI, fallbackTheme: LoonTheme) =>
-			new LoonHeader({
-				snapshot: () => current,
-				gentle: () => state?.gentle ?? gentle,
-				accent: () => state?.loon.accent ?? loon.accent,
-				mark: () => state?.loon.mark ?? loon.mark,
-				accentFile: () => state?.loon.accentFile ?? loon.accentFile,
-				wallpaper: () => wallpaperRgb,
-				theme: () => ctx.ui.theme ?? fallbackTheme,
-				health,
-			});
+		const header = (_tui: TUI, fallbackTheme: LoonTheme) =>
+			loon.source === 'rose'
+				? new RoseHeader({
+					snapshot: () => current,
+					gentle: () => state?.gentle ?? gentle,
+					theme: () => ctx.ui.theme ?? fallbackTheme,
+					health,
+				})
+				: new LoonHeader({
+					snapshot: () => current,
+					gentle: () => state?.gentle ?? gentle,
+					accent: () => state?.loon.accent ?? loon.accent,
+					mark: () => state?.loon.mark ?? loon.mark,
+					accentFile: () => state?.loon.accentFile ?? loon.accentFile,
+					wallpaper: () => wallpaperRgb,
+					theme: () => ctx.ui.theme ?? fallbackTheme,
+					health,
+				});
 
-		if (!loon.enabled || loon.source !== 'loon') {
-			// Off, or gentle-pi's menu asked for its own banner (`rose`) or for none
-			// (`off`): LOON gives the slot back and never reclaims it.
+		if (!loon.enabled || loon.source === 'off') {
+			// Only `off` gives the slot away. `rose` is a banner LOON paints itself:
+			// waiting for gentle-pi to repaint on session_start was the original defect.
 			cancelWatchdog();
 			release(ctx);
 			return false;
@@ -512,17 +548,9 @@ export function createLoonExtension(pi: ExtensionAPI, deps: LoonDeps): void {
 		// patch-notice ya dijo el archivo y el motivo; en cuanto los marcadores
 		// vuelven, este mismo refresh los detecta y LOON vuelve sin reiniciar.
 		// Una lectura que falla también cierra: un arranque nunca se impide (S7).
-		let missing: string[];
-		try {
-			missing = deps.patchMissing?.() ?? [];
-		} catch {
-			missing = ['unreadable'];
-		}
-		if (missing.length > 0) {
-			cancelWatchdog();
-			release(ctx);
-			return false;
-		}
+		// A gentle-pi update can remove the markers for a while. The startup repair runs
+		// before the first paint, and the patch is not a precondition for our own banner:
+		// waiting for a manual repair made an update look like LOON had stopped working.
 		const currentSettings = state.loon;
 		wallpaperRgb = deps.wallpaper(currentSettings);
 		// Regenerate the theme when it is missing or older than the accent it came

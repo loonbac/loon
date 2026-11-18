@@ -289,33 +289,29 @@ test('nothing is installed when the context has no TUI', async () => {
 	assert.deepEqual(headerFactories(headless), []);
 });
 
-/* S9: sin parche no se pinta. */
+/* S4: un update de gentle-pi no deja el plugin esperando una reparación manual. */
 
-test('a refused patch installs no header and regenerates no theme', async () => {
-	// gentle-pi 4.7.0 con el parche aún en 4.6.0: la reparación se niega y LOON no
-	// pinta roto — ni header ni tema — hasta que los marcadores vuelven.
+test('a missing patch does not stop LOON from painting its own header', async () => {
+	// The startup repair runs before the first paint; if it is still refused, the
+	// banner and the theme are ours and must not disappear because gentle changed.
 	const { pi, ctx, config } = boot();
 	config.missing = ['lib/shell-bar.ts'];
 	startSession(pi, ctx);
 	await wait(50);
-	assert.deepEqual(headerFactories(ctx), [], 'el header se instaló sin parche');
-	assert.deepEqual(config.themeCalls, [], 'el tema se regeneró sin parche');
+	assert.equal(typeof headerFactories(ctx).at(-1), 'function', 'el header se detuvo por un parche ausente');
+	assert.ok(config.themeCalls.length >= 1, 'el tema se detuvo por un parche ausente');
 });
 
-test('LOON vuelve sin reiniciar en cuanto los marcadores vuelven', async () => {
+test('a settings change still repaints while gentle-pi is unpatched', async () => {
 	const { pi, ctx, config } = boot();
 	config.missing = ['lib/shell-bar.ts'];
 	startSession(pi, ctx);
 	await wait(50);
-	assert.deepEqual(headerFactories(ctx), [], 'el header se instaló sin parche');
-	// El parche aplicado a mano: el siguiente refresh lo detecta y LOON vuelve. El
-	// refresh corre con un cambio de ajustes o un arranque; aquí se toca el mark.
-	config.missing = [];
+	const before = headerFactories(ctx).length;
 	config.set({ loon: { ...config.state.loon, mark: !config.state.loon.mark } });
 	config.emit();
 	await wait(50);
-	assert.equal(typeof headerFactories(ctx).at(-1), 'function', 'LOON no volvió tras el parche');
-	assert.ok(config.themeCalls.length >= 1, 'el tema no se regeneró tras el parche');
+	assert.ok(headerFactories(ctx).length > before, 'un cambio de ajustes no repintó sin parche');
 });
 
 /* S3: headerPlacement, in both directions and without a restart. */
@@ -349,12 +345,13 @@ test('a live placement change leaves the banner where it is', async () => {
 
 /* S4/S5: `source` decides who paints, and LOON never reclaims what it does not own. */
 
-test('source rose leaves the header to gentle-pi', async () => {
+test('source rose paints the rose immediately, without gentle-pi repainting', async () => {
 	const { pi, ctx } = boot({ loon: { ...DEFAULT_LOON_SETTINGS, source: 'rose' } });
 	startSession(pi, ctx);
-	await wait(500);
+	await wait(50);
 
-	assert.equal(headerFactories(ctx).at(-1), undefined, 'LOON took the slot gentle-pi was asked to paint');
+	assert.equal(typeof headerFactories(ctx).at(-1), 'function', 'LOON gave away the rose slot');
+	assert.ok(renderHeader(ctx).join('\n').includes('⣠⣾⣷'), 'the installed header is not the rose');
 	assert.deepEqual(widgets(ctx), []);
 });
 
@@ -375,11 +372,11 @@ test('a live change of source hands the slot over and takes it back', async () =
 
 	config.set({ loon: { ...DEFAULT_LOON_SETTINGS, source: 'rose' } });
 	config.emit();
-	assert.equal(headerFactories(ctx).at(-1), undefined, 'LOON kept the slot after source became rose');
+	assert.ok(renderHeader(ctx).join('\n').includes('⣠⣾⣷'), 'the rose did not appear when the source changed');
 
 	config.set({ loon: { ...DEFAULT_LOON_SETTINGS, source: 'loon' } });
 	config.emit();
-	assert.equal(typeof headerFactories(ctx).at(-1), 'function', 'LOON did not come back');
+	assert.ok(!renderHeader(ctx).join('\n').includes('⣠⣾⣷'), 'the rose did not leave when the source went back to loon');
 });
 
 test('a settings change takes the header away and gives it back', async () => {
