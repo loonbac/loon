@@ -429,34 +429,31 @@ test('density reaches the drawn header', async () => {
 	assert.ok(!rendered.join('\n').includes('████'));
 });
 
-/* The mark is LOON's own switch: gentle-pi's showTextLogo never reaches it. */
+/* The mark is fixed in LOON's header: neither gentle-pi's showTextLogo nor a menu row
+ * governs it any more (S6). */
 
 const markRows = (lines: string[]) => lines.filter((line) => line.includes('███')).length;
 
-test('the mark is drawn by default, whatever gentle-pi’s files say', async () => {
+test('the mark is always drawn, whatever gentle-pi’s files say', async () => {
 	const { pi, ctx } = boot();
 	startSession(pi, ctx);
 	await wait(50);
 	assert.equal(markRows(renderHeader(ctx)), 4);
 });
 
-test('mark off hides the mark and mark on brings it back', async () => {
+test('the mark has no off state', async () => {
 	const { pi, ctx, config } = boot();
 	startSession(pi, ctx);
 	await wait(50);
 	assert.equal(markRows(renderHeader(ctx)), 4);
 
-	// The menu writes the same key this test writes: nothing else drives the mark.
+	// Even a stale `mark: false` written by an older menu cannot hide the glyph.
 	config.set({ loon: { ...DEFAULT_LOON_SETTINGS, mark: false } });
 	config.emit();
-	assert.equal(markRows(renderHeader(ctx)), 0, 'the mark survived mark off');
-
-	config.set({ loon: { ...DEFAULT_LOON_SETTINGS, mark: true } });
-	config.emit();
-	assert.equal(markRows(renderHeader(ctx)), 4, 'the mark did not come back');
+	assert.equal(markRows(renderHeader(ctx)), 4, 'the stale mark setting hid the glyph');
 });
 
-test('compact keeps the mark while the mark switch is on', async () => {
+test('compact keeps the mark', async () => {
 	const { pi, ctx } = boot({ gentle: { ...DEFAULT_GENTLE_SETTINGS, density: 'compact' } });
 	startSession(pi, ctx);
 	await wait(50);

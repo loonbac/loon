@@ -512,7 +512,9 @@ export function createLoonExtension(pi: ExtensionAPI, deps: LoonDeps): void {
 					snapshot: () => current,
 					gentle: () => state?.gentle ?? gentle,
 					accent: () => state?.loon.accent ?? loon.accent,
-					mark: () => state?.loon.mark ?? loon.mark,
+					// The mark is part of LOON's identity, not a menu setting: S6 removed the
+					// Mark on/off row because a fixed glyph needs no switch to govern it.
+					mark: () => true,
 					accentFile: () => state?.loon.accentFile ?? loon.accentFile,
 					wallpaper: () => wallpaperRgb,
 					theme: () => ctx.ui.theme ?? fallbackTheme,

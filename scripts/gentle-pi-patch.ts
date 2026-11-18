@@ -717,13 +717,15 @@ const SHELL_ADD_REPLACEMENT = [
 	'\t\t\t} });',
 ].join('\n');
 
-// The source and the rows that hang off it. LOON banner patch v5: every source stays offered
-// - it is the only way back from off - and the rows that only govern one of them carry a
-// visible() predicate instead of being built behind an `if` that was read once.
+// The source rows, and only them. LOON banner patch v6: the rose art and the text logo have
+// no switch - LOON paints the rose itself in rose mode and its renderer reads neither setting,
+// so the two toggle rows were a setting that governed nothing. Every source stays offered (it
+// is the only way back from off); the rows that only govern one of them carry a visible()
+// predicate instead of being built behind an `if` that was read once.
 const SHELL_SOURCE_ROWS = [
-	'\t\t\t// LOON banner patch v5: the source decides which banner is painted, so its row is',
-	'\t\t\t// always present: it is the only way back from off. Each group below carries the',
-	'\t\t\t// predicate that decides whether the menu draws it.',
+	'\t\t\t// LOON banner patch v6: the source decides which banner is painted, and it is the only',
+	'\t\t\t// switch this category carries. The rose art and the text logo are always on and have no',
+	'\t\t\t// row: LOON paints the rose itself and reads neither of gentle-pi\'s own banner flags.',
 	'\t\t\tfor (const source of ["loon", "rose", "off"] as const) add(',
 	'\t\t\t\t() => `Banner source: ${source}${loonBannerSource === source ? " (current)" : ""}`,',
 	'\t\t\t\t"Banner saved; applies at next startup.",',
@@ -733,23 +735,6 @@ const SHELL_SOURCE_ROWS = [
 	'\t\t\t\t\t: { title: "Banner · LOON (static)", sample: "█  LOON header at next startup" },',
 	'\t\t\t\texplicitChoice("Banner source", source, () => loonBannerSource === source),',
 	'\t\t\t);',
-	'',
-	'\t\t\t// gentle-pi\'s own rose and text logo only exist while it paints: in loon mode LOON',
-	'\t\t\t// draws and both rows govern nothing, which is what the owner called "por las puras".',
-	'\t\t\tfor (const [setting, key] of [["Banner rose", "showRose"], ["Banner text logo", "showTextLogo"]] as const) {',
-	'\t\t\t\tfor (const enabled of [true, false]) add(',
-	'\t\t\t\t\t() => `${setting}: ${enabled ? "on" : "off"}${banner[key] === enabled ? " (current)" : ""}`,',
-	'\t\t\t\t\t"Banner saved; applies at next startup.",',
-	'\t\t\t\t\tasync () => {',
-	'\t\t\t\t\t\tconst next = { ...await readBannerConfigForEdit(bannerHome), [key]: enabled };',
-	'\t\t\t\t\t\tawait writeBannerConfig(next, bannerHome);',
-	'\t\t\t\t\t\tbanner = next;',
-	'\t\t\t\t\t},',
-	'\t\t\t\t\t() => bannerPreview({ ...banner, [key]: enabled }),',
-	'\t\t\t\t\texplicitChoice(setting, enabled ? "on" : "off", () => banner[key] === enabled),',
-	'\t\t\t\t\t() => loonBannerSource === "rose",',
-	'\t\t\t\t);',
-	'\t\t\t}',
 ].join('\n');
 // Appended after the native colours, so the Banner color row carries all six values.
 // Picking a named colour returns the accent to gentle-pi's palette. The alternative was
@@ -770,9 +755,9 @@ const SHELL_COLOR_REPLACEMENT = [
 ].join('\n');
 const SHELL_ACCENT_ANCHOR = "\t\t\tcategory = \"Themes\";"
 const SHELL_ACCENT_ROWS = [
-	'\t\t\t// The theme and wallpaper accents, and the mark, are settings LOON applies. While',
-	'\t\t\t// gentle-pi paints it owns the banner colour and these govern nothing, so each of these',
-	'\t\t\t// rows carries the predicate that hides it whenever the source is not loon.',
+	'\t\t\t// The theme and wallpaper accents are settings LOON applies, so each of these rows carries',
+	'\t\t\t// the predicate that hides it whenever the source is not loon. The mark has no row at all:',
+	'\t\t\t// it is always on, and a switch nothing reads is what the owner called "por las puras".',
 	'\t\t\t// LOON banner patch v3: the theme and wallpaper accents are two more values of',
 	'\t\t\t// gentle-pi\'s own Banner color setting, so one row carries all six.',
 	'\t\t\tadd(',
@@ -791,15 +776,6 @@ const SHELL_ACCENT_ROWS = [
 	'\t\t\t\t\t? { title: "Wallpaper accent · unavailable (static)", sample: "·  falls back to the theme accent" }',
 	'\t\t\t\t\t: { title: `Wallpaper accent · ${loonWallpaperAccent.hex} (static)`, sample: `\\x1b[38;2;${loonWallpaperAccent.rgb[0]};${loonWallpaperAccent.rgb[1]};${loonWallpaperAccent.rgb[2]}m█\\x1b[0m  wallpaper accent` },',
 	'\t\t\t\texplicitChoice("Banner color", "wallpaper", () => loonSettings.accent === "wallpaper"),',
-	'\t\t\t\t() => loonBannerSource === "loon",',
-	'\t\t\t);',
-	'\t\t\t// LOON banner patch v3: the mark is LOON\'s own switch, grouped as one setting.',
-	'\t\t\tfor (const mark of ["on", "off"] as const) add(',
-	'\t\t\t\t() => `Mark: ${mark}${(loonSettings.mark === false ? "off" : "on") === mark ? " (current)" : ""}`,',
-	'\t\t\t\t"Mark saved.",',
-	'\t\t\t\tasync () => { await writeLoonSettings({ ...loonSettings, mark: mark === "on" }); },',
-	'\t\t\t\tundefined,',
-	'\t\t\t\texplicitChoice("Mark", mark, () => (loonSettings.mark === false ? "off" : "on") === mark),',
 	'\t\t\t\t() => loonBannerSource === "loon",',
 	'\t\t\t);',
 	'',
@@ -878,12 +854,12 @@ export const TARGETS: TargetSpec[] = [
 	{
 		file: 'extensions/gentle-shell.ts',
 		md5: 'c0aeb99fc24e4eddcbc560662b5c7a53',
-		// Newest first: the bytes the 4.8.0-anchored patch wrote over this build (gentle-pi
-		// updated under it, and the anchors still fitted), then the 4.7.0 patch, the patch
-		// before the Agent marks, the patch before the mark row, the patch before the theme
-		// accent, then the older patched states from before the v2 rows.
-		md5PatchedV1: ['c6515a1f5436e11168fa82422c786fdc', 'b34ba58f3598edc57828565bd1bc555b', 'd8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
-		md5Patched: 'acb41e61afbf1c3b6d204d2796c3c7dd',
+		// Newest first: the live-row patch this one replaces, the bytes the 4.8.0-anchored patch
+		// wrote over this build (gentle-pi updated under it, and the anchors still fitted), then
+		// the 4.7.0 patch, the patch before the Agent marks, the patch before the mark row, the
+		// patch before the theme accent, then the older patched states from before the v2 rows.
+		md5PatchedV1: ['acb41e61afbf1c3b6d204d2796c3c7dd', 'c6515a1f5436e11168fa82422c786fdc', 'b34ba58f3598edc57828565bd1bc555b', 'd8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
+		md5Patched: 'a8d0b28a16894dc878b5f5c8f78882f1',
 		v2Marker: 'Banner color: wallpaper',
 		edits: [
 			{ anchor: SHELL_ADD_ANCHOR, replacement: SHELL_ADD_REPLACEMENT },

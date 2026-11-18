@@ -2,8 +2,9 @@
 	"version": "4.9.0",
 	"targets": {
 		"extensions/gentle-shell.ts": {
-			"md5Patched": "acb41e61afbf1c3b6d204d2796c3c7dd",
+			"md5Patched": "a8d0b28a16894dc878b5f5c8f78882f1",
 			"md5PatchedV1": [
+				"acb41e61afbf1c3b6d204d2796c3c7dd",
 				"c6515a1f5436e11168fa82422c786fdc",
 				"b34ba58f3598edc57828565bd1bc555b",
 				"d8627700bbbd1d71023998dd550241fe",

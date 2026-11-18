@@ -194,7 +194,7 @@ modo que lo que elijas en `/gentle:customization` llega a esta cabecera.
 | `headerPlacement: top` | `visual-customization.json` | LOON conserva el hueco superior, como siempre hizo. |
 | `headerPlacement: below-input` | `visual-customization.json` | Mueve la **barra propia** de gentle-pi bajo el editor. El banner no se ve afectado: vive en el hueco de cabecera de pi y se queda arriba. |
 | `color: pink\|cyan\|yellow\|green` | `banner.json` | Sustituye el acento: caja, divisor, encabezados y marca. `text`, `muted` y `dim` siguen viniendo del tema. |
-| `showTextLogo` | `banner.json` | **No aplica.** Oculta el logotipo ASCII de gentle-pi, que este paquete no dibuja; la marca de Pi tiene su propio interruptor más abajo. Se lee, se valida y se ignora. |
+| `showTextLogo` | `banner.json` | **No aplica.** Oculta el logotipo ASCII de gentle-pi, que este paquete no dibuja; la marca de Pi se muestra siempre en la cabecera LOON, sin interruptor. Se lee, se valida y se ignora. |
 | `showRose` | `banner.json` | **No gobierna la rosa.** Quien la pinta es `source: "rose"`; el flag se lee y se valida, pero no decide si aparece. |
 
 El primer `No aplica` es deliberado: ese flag lo escribió un menú que gobierna el banner
@@ -330,15 +330,16 @@ actualización a medias o un `npm ci` en paralelo se conviertan en una escritura
 sobre el paquete: solo se escribe cuando encaja entero.
 
 - `extensions/gentle-shell.ts`: `/gentle:customize` recibe `Banner source:` con tres
-  valores explícitos (`loon`, `rose`, `off`). Las filas que solo gobiernan una fuente
-  llevan un predicado `visible()` que la vista vuelve a evaluar en cada render, así que
-  `Banner rose:` / `Banner text logo:`, los seis colores y `Mark:` aparecen y desaparecen
-  en el mismo menú, sin volver a abrirlo. La fila de `Banner color:` colorea la rosa en
-  `rose` y el acento de esta cabecera en `loon`; `Mark: on|off` sigue siendo el interruptor
-  de la marca de Pi.
-- `extensions/startup-banner.ts`: el banner de gentle-pi no instala su cabecera en `loon`
-  ni en `off`. En `rose` puede instalarse al arrancar, pero LOON pinta su propia rosa y se
-  queda con el hueco: no hay que esperar a que gentle-pi repinte en `session_start`.
+  valores explícitos (`loon`, `rose`, `off`) y `Banner color:` con los valores que
+  correspondan a cada fuente. Las filas llevan un predicado `visible()` que la vista vuelve
+  a evaluar en cada render, así que los colores cambian en el mismo menú, sin volver a
+  abrirlo. No hay filas `Banner rose:`, `Banner text logo:` ni `Mark:`: la rosa, su línea
+  de identidad y la marca están siempre activas, porque no hay nada que decidir con un
+  interruptor.
+- `extensions/startup-banner.ts`: el banner de gentle-pi no instala su cabecera mientras
+  `loon-tui.json` sea legible (`loon`, `rose` u `off`); solo se instala si la fuente no se
+  puede leer. LOON pinta la rosa directamente, sin carrera de arranque ni espera a
+  `session_start`.
 - `lib/visual-customize-view.ts`: la etiqueta de una fila se llama con el ancho que la
   fila realmente tiene, de modo que una etiqueta larga puede elegir una formulación más
   corta en lugar de quedar cortada a mitad de palabra. Sin esto, la vista no ofrece ningún
@@ -438,10 +439,10 @@ Y `visual-profiles.json` define el perfil `loon` con el tema, el banner, la anim
 ocho claves de `visibility` que el validador estricto exige, para que el perfil sobreviva a
 un guardado desde el menú. Su `banner` (**`showRose`: false, `showTextLogo`: false, `pink`)
 son valores **inertes**, no los valores por defecto de nada: un perfil no puede omitir esa
-clave —el esquema exige las cinco exactas—, y mientras `loon-tui.json` diga
-`source: loon` u `off`, el banner parcheado de gentle-pi ni siquiera se instala, así que el
-perfil no manda ahí. La autoridad es `loon-tui.json`; los valores están puestos para que, si
-algún día cambia la fuente a `rose`, se vea lo que el perfil dice y no una sorpresa.
+clave —el esquema exige las cinco exactas—, y mientras `loon-tui.json` sea legible, el
+banner parcheado de gentle-pi ni siquiera se instala. La autoridad es `loon-tui.json`:
+`color` sigue coloreando la rosa, pero los dos flags ya no la encienden ni la apagan —en
+`rose` la rosa y su identidad están siempre dibujadas—.
 
 ### Cuando una actualización borra el parche, y cuando no se puede reponer
 
@@ -524,8 +525,11 @@ archivo tiene tres claves fijas, así que LOON mantiene las suyas aparte, en
 (`$PI_CODING_AGENT_DIR`, o `~/.pi/agent`):
 
 ```json
-{ "enabled": true, "accent": "banner", "mark": true, "source": "loon" }
+{ "enabled": true, "accent": "banner", "source": "loon" }
 ```
+
+`mark` puede aparecer en archivos escritos por versiones anteriores, pero ya no tiene
+fila en el menú ni efecto en la cabecera: la marca es fija.
 
 - `enabled`: false significa que LOON no pinta nada y nunca reclama la cabecera, así que
   el banner propio de gentle-pi queda libre para tomar el hueco.
@@ -533,9 +537,6 @@ archivo tiene tres claves fijas, así que LOON mantiene las suyas aparte, en
   tema, y `wallpaper` sigue el archivo del fondo de pantalla (ver más abajo). Por defecto
   es `banner`, así que un color ya elegido en el menú de gentle-pi se respeta desde el
   primer momento.
-- `mark`: la marca de Pi, activada por defecto. Este es el interruptor de LOON, no el
-  `showTextLogo` de gentle-pi: ese flag pertenece a otro banner y nunca llega a este
-  glifo.
 - `source`: quién pinta el banner: `loon` (por defecto), `rose` u `off`. `rose` pinta la
   rosa con el color de `banner.json`. Lo escribe la fila parcheada del menú de gentle-pi;
   sin el parche simplemente se queda en `loon`.
@@ -548,7 +549,6 @@ Con el parche aplicado, cada clave tiene su fila en `/gentle:customize`:
 | `Banner color: theme (LOON)` | `accent: "theme"` |
 | `Banner color: <color>` | `color` en `banner.json` y `accent: "banner"` |
 | `Banner color: wallpaper (LOON)` | `accent: "wallpaper"` |
-| `Mark: on` / `off` | `mark` |
 
 Sin el parche no hay interfaz, y el archivo es el mando: LOON lo vigila, así que editarlo
 a mano tiene el mismo efecto y repinta sin reiniciar pi. Para apagar el banner del todo,
