@@ -44,11 +44,11 @@ const shellFixture = ['// head', ANCHORS.shellInit, '// between', ANCHORS.shellS
 const bannerFixture = ['// head', ANCHORS.bannerEvent, '// body', ANCHORS.bannerConfig, '// tail'].join('\n');
 
 test('the patch targets the gentle-pi build it was written for', () => {
-	assert.equal(GENTLE_PI_VERSION, '4.8.0');
+	assert.equal(GENTLE_PI_VERSION, '4.9.0');
 	assert.deepEqual(
 		TARGETS.map((target) => [target.file, target.md5]),
 		[
-			['extensions/gentle-shell.ts', '1af7ae4c11c9080e9ceb9aa8bc3e36b1'],
+			['extensions/gentle-shell.ts', 'c0aeb99fc24e4eddcbc560662b5c7a53'],
 			// The view is patched only to hand each row the width it really has.
 			['lib/visual-customize-view.ts', '796675ca3e18faf5c575d91317859706'],
 			['extensions/startup-banner.ts', '7a1217b367cc94db2dbabb7405be2123'],
@@ -124,17 +124,23 @@ test('the menu keeps gentle-pi\'s Banner loop and adds values, never a second ro
 
 	// The regression this test exists for: the patch replaced the native loop, and the menu
 	// lost its radio groups. The native loop must survive byte for byte.
-	// The native loop is not rewritten, it is kept behind the source that gives it meaning.
+	// The native loop is not rewritten: it carries the predicate that says when its rows
+	// govern something.
 	assert.ok(text.includes('["Banner rose", "showRose"], ["Banner text logo", "showTextLogo"]'), 'the native rose/text-logo values are gone');
-	assert.ok(text.includes('if (loonBannerSource === "rose") {'), 'the native loop is not tied to the source that uses it');
+	assert.ok(
+		text.includes('() => loonBannerSource === "rose",'),
+		'the native loop is not tied to the source that uses it',
+	);
 	assert.equal(
 		text.split('["Banner rose", "showRose"]').length - 1,
 		1,
 		'the native loop was copied instead of guarded, so its rows would be drawn twice',
 	);
-	// No LOON row may be conditional on the source any more: in loon mode those rows vanished.
+	// No Banner row may be gated while the menu is built any more: the guard was read once,
+	// so the rows it owned could not follow the source. Every row stays in the list and the
+	// view asks its predicate on each render.
 	assert.ok(!text.includes('if (loonBannerSource === "rose") add('), 'a row still hides behind rose mode');
-	assert.ok(!text.includes('const LOON_BANNER_SOURCES'), 'the cycling list survived');
+	assert.equal(text.includes('const LOON_BANNER_SOURCES'), false, 'the cycling list survived');
 	assert.ok(text.includes('saveLoonBannerSource'), 'the choice is not persisted');
 	assert.ok(text.includes('rename('), 'the settings write is not atomic');
 });
@@ -169,7 +175,7 @@ function shellStand(): string {
 	// real import here - this stand-in is not a package, and a bare import of an absent file
 	// would make the gate refuse it - so it is held as the text the anchor is made of.
 	return [
-		'export default async function stand() {', ANCHORS.shellInit, '// between', ANCHORS.shellSource, ANCHORS.shellAccent, ANCHORS.shellColor, '// preview', ANCHORS.shellCardPreview, '// the prompt owner', ANCHORS.shellMarksScope, '}',
+		'export default async function stand() {', ANCHORS.shellAdd, ANCHORS.shellInit, '// between', ANCHORS.shellSource, ANCHORS.shellAccent, ANCHORS.shellColor, '// preview', ANCHORS.shellCardPreview, '// the prompt owner', ANCHORS.shellMarksScope, '}',
 		'',
 		`const STAND_IMPORT = '${ANCHORS.shellMarksImport}';`,
 		'',
@@ -281,7 +287,7 @@ function pristineSourceSkip(): string | undefined {
 	return resolved.ok ? undefined : resolved.reason;
 }
 
-/* The structural rule that keeps the flat menu from coming back. gentle-pi 4.8.0 groups rows
+/* The structural rule that keeps the flat menu from coming back. gentle-pi 4.9.0 groups rows
  * by the setting they name: one row per setting, one radio per value. A row without that
  * descriptor is its own row, so adding rows without it is how five settings became seven
  * loose values with no radios. */
@@ -322,9 +328,13 @@ test('every Banner row names its setting, and each setting is one row', { skip: 
 	assert.ok(text.includes('Mark saved.'), 'the mark row reports nothing when it saves');
 });
 
-/* The truth table, measured from the patch's own guards. A row that governs nothing is the
- * defect the owner called "por las puras": it offers a setting the current banner source never
- * reads. The sets below are the exact rows the menu must draw in each state. */
+/* The truth table, measured from the predicates the patch writes. A row that governs nothing
+ * is the defect the owner called "por las puras": it offers a setting the current banner
+ * source never reads. A row that only appears after reopening the menu is the other defect:
+ * the menu is built once, so a build-time `if` froze the rows into the source the session
+ * started with. Each group below therefore carries a `visible()` predicate, which
+ * lib/visual-customize-view.ts re-reads on every render; the sets below are the exact rows
+ * the menu must draw in each state. */
 test('each banner source draws exactly the rows that govern it', { skip: pristineSourceSkip() }, () => {
 	const source = pristineSource();
 	if (!source.ok) return;
@@ -337,24 +347,45 @@ test('each banner source draws exactly the rows that govern it', { skip: pristin
 	assert.ok(start > 0 && end > start);
 	const section = text.slice(start, end);
 
-	// The guards run in order, so each block owns the text up to the next one. Braces are not
-	// counted: the rows are template literals full of ${}, and counting them breaks the nest.
-	const guardAt: number[] = [];
-	for (let at = section.indexOf('if (loonBannerSource '); at >= 0; at = section.indexOf('if (loonBannerSource ', at + 1)) guardAt.push(at);
-
-	const blocks = guardAt.map((at, index) => {
-		const header = section.slice(at, section.indexOf('{', at));
-		const body = section.slice(section.indexOf('{', at) + 1, index + 1 < guardAt.length ? guardAt[index + 1] : section.length);
-		const is = /loonBannerSource === "(\w+)"/.exec(header);
-		const not = /loonBannerSource !== "(\w+)"/.exec(header);
-		assert.ok(is !== null || not !== null, 'a guard the test cannot read: ' + header);
+	// One entry per group of rows, in the order the menu offers them. A group owns the text up
+	// to the next one, so its settings and its own predicate are both inside its chunk: the
+	// rows are template literals full of ${}, and counting braces would break the nest.
+	const STARTS = [
+		'for (const source of ["loon", "rose", "off"] as const) add(',
+		'for (const [setting, key] of [["Banner rose", "showRose"]',
+		'for (const color of BANNER_COLORS) add(',
+		'() => "Banner color: theme (LOON)"',
+		'() => "Banner color: wallpaper (LOON)"',
+		'for (const mark of ["on", "off"] as const) add(',
+	];
+	const at = STARTS.map((needle) => section.indexOf(needle));
+	for (const [index, position] of at.entries()) {
+		assert.ok(position >= 0, 'the Banner group this test knows about is gone: ' + STARTS[index]);
+	}
+	const blocks = at.map((position, index) => {
+		const body = section.slice(position, index + 1 < at.length ? at[index + 1] : section.length);
+		const is = /\(\) => loonBannerSource === "(\w+)"/.exec(body);
+		const not = /\(\) => loonBannerSource !== "(\w+)"/.exec(body);
 		return {
-			rows: body,
-			guard: header.trim(),
-			needs: is !== null ? (state: string) => state === is[1]! : (state: string) => state !== not![1]!,
+			body,
+			predicate: is?.[0] ?? not?.[0],
+			// A group without a predicate is drawn in every state.
+			needs: is !== null ? (state: string) => state === is[1]! : not !== null ? (state: string) => state !== not[1]! : () => true,
 		};
 	});
-	const unguarded = section.slice(0, guardAt[0] ?? section.length);
+
+	// Exactly one group is unconditional - the switch, the only way back from off - and each
+	// of the others hands its predicate to add(), which puts it on the row.
+	assert.deepEqual(blocks.map((block) => block.predicate), [
+		undefined,
+		'() => loonBannerSource === "rose"',
+		'() => loonBannerSource !== "off"',
+		'() => loonBannerSource === "loon"',
+		'() => loonBannerSource === "loon"',
+		'() => loonBannerSource === "loon"',
+	]);
+	// Nothing may be gated while the menu is being built: that guard is what froze the rows.
+	assert.equal(/if \(loonBannerSource /.test(section), false, 'a Banner row is gated while the menu is built');
 
 	const settingsIn = (chunk: string): string[] => [
 		...chunk.matchAll(/explicitChoice\("([^"]+)"/g),
@@ -363,7 +394,7 @@ test('each banner source draws exactly the rows that govern it', { skip: pristin
 	].map((match) => match[1]!);
 
 	const visible = (state: string) => {
-		const shown = [unguarded, ...blocks.filter((block) => block.needs(state)).map((block) => block.rows)];
+		const shown = blocks.filter((block) => block.needs(state)).map((block) => block.body);
 		return {
 			names: [...new Set(shown.flatMap((chunk) => settingsIn(chunk)))].sort(),
 			// The native colour loop renders one value per BANNER_COLORS entry; LOON's two
@@ -373,20 +404,30 @@ test('each banner source draws exactly the rows that govern it', { skip: pristin
 		};
 	};
 
-	// Three guards, one per dependency: gentle-pi's own rows need rose, LOON's need loon, and
-	// the colour setting needs something painting at all.
-	assert.deepEqual(blocks.map((block) => block.guard), [
-		'if (loonBannerSource === "rose")',
-		'if (loonBannerSource !== "off")',
-		'if (loonBannerSource === "loon")',
-	]);
-
 	// LOON paints: its source, its six colours (four native, theme and wallpaper) and its mark.
 	assert.deepEqual(visible('loon'), { names: ['Banner color', 'Banner source', 'Mark'], colours: 6 });
 	// gentle-pi paints: its own two toggles and its four colours. LOON's mark is dead here.
 	assert.deepEqual(visible('rose'), { names: ['Banner color', 'Banner rose', 'Banner source', 'Banner text logo'], colours: 4 });
 	// Nothing paints: only the switch that can turn something back on.
 	assert.deepEqual(visible('off'), { names: ['Banner source'], colours: 0 });
+
+	// The switch is the way out of every state, so its three values are always built, whatever
+	// the current source is - and no predicate sits in front of them.
+	assert.equal(section.split('for (const source of ["loon", "rose", "off"] as const) add(').length - 1, 1);
+	assert.equal(section.split('Banner source: ${source}').length - 1, 1);
+
+	// The predicates must read the binding the switch writes, or the menu would keep answering
+	// from the snapshot it took at build time: `let`, assigned by saveLoonBannerSource on every
+	// choice. That pair is the whole fix - one variable, read per render.
+	assert.match(text, /let loonBannerSource: "loon" \| "rose" \| "off" =/);
+	assert.match(
+		text,
+		/const saveLoonBannerSource = async \(source: "loon" \| "rose" \| "off"\) => \{\n\t*await writeLoonSettings\(\{ \.\.\.loonSettings, source \}\);\n\t*loonBannerSource = source;/,
+		'saveLoonBannerSource does not update the variable the predicates read',
+	);
+	// And the predicate has to travel through the row object, which is what the view reads.
+	assert.ok(text.includes('visible?: CustomizeRow["visible"]'), 'the row builder cannot carry a predicate');
+	assert.ok(text.includes('rows.push({ category, label, preview, choice, visible, action'), 'the predicate never reaches the row');
 });
 
 /**
@@ -443,7 +484,7 @@ test('a drifted target is refused with the file, the anchor and the address to f
 		assert.ok(output.includes(target.file), target.file + ': the failure does not name the target');
 		assert.ok(output.includes(spec.md5), target.file + ': the failure does not print the expected md5');
 		assert.ok(output.includes(md5(drifted)), target.file + ': the failure does not print the md5 it found');
-		assert.ok(output.includes('pinned to 4.8.0'), target.file + ': the failure does not name the pinned version');
+		assert.ok(output.includes('pinned to 4.9.0'), target.file + ': the failure does not name the pinned version');
 		assert.ok(output.includes('nothing was written'), target.file + ': the failure does not say nothing was written');
 		assert.ok(
 			output.includes('scripts/gentle-pi-patch.ts:'),
@@ -508,7 +549,7 @@ test('the band opens with a row and the mouse shift follows it', () => {
 	);
 });
 
-/* A digest nobody checks is a digest that drifts. The pristine 4.8.0 sources are NOT
+/* A digest nobody checks is a digest that drifts. The pristine 4.9.0 sources are NOT
  * committed - a whole foreign package once cost 6,900 of 7,779 reviewed lines - so they are
  * resolved at run time and hashed against the committed record before use. No source means a
  * visible skip with its reason; bytes that do not hash right are a failure. */
@@ -675,7 +716,7 @@ test('check shows the installed version beside the pinned one', async () => {
 	// Visible before anyone tries to apply, which is the whole point of check: the build
 	// is not the pinned one, the anchors are intact, so it is patchable and untested.
 	assert.match(output, /gentle-pi installed: 4\.8\.1/);
-	assert.match(output, /patch pinned to 4\.8\.0/);
+	assert.match(output, /patch pinned to 4\.9\.0/);
 	assert.match(output, /not the build this patch was written against/);
 	assert.match(output, /extensions\/gentle-shell\.ts: clean \(anchors intact: \d+ checked; md5 [0-9a-f]{32} is not the pinned [0-9a-f]{32}/);
 	assert.equal(code, 0, 'check reports, it does not fail the shell');
@@ -810,7 +851,7 @@ test('the four patch states, end to end on a copy of the package', async () => {
 	writeFileSync(shellPath, shellText);
 	writeFileSync(bannerPath, bannerText);
 
-	// The stand-ins are not the 4.8.0 build, so the run uses targets pinned to them;
+	// The stand-ins are not the 4.9.0 build, so the run uses targets pinned to them;
 	// everything else - anchors, backup, jiti gate, atomic write - is the real path.
 	const shellV2 = patchText(shellText, shellSpec);
 	assert.ok(shellV2.ok);

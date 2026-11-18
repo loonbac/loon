@@ -1,7 +1,7 @@
 {
-	"version": "4.8.0",
+	"version": "4.9.0",
 	"files": {
-		"extensions/gentle-shell.ts": "1374256445ee87b445780adf250645666e6a06269f38f52ee6d11382eefd0b80",
+		"extensions/gentle-shell.ts": "8423208720a651772713f1e37e27469d771c0d96dd6e194fd11221ea1694c982",
 		"lib/visual-customize-view.ts": "21ab31a271a7cf10d9bf178c6f5d8294674c316c85651a0ec799dce67ffb8e38",
 		"extensions/startup-banner.ts": "30dd7ff00c462c69ea90eb2c02aed93fa2e17721c3de20a87a0567fee30c5920",
 		"lib/shell-bar.ts": "80fbf152887840527b240c1b485fa2a01013fc1f00500a1236797bc229bbbef8",

@@ -6,7 +6,7 @@
  *
  * This edits another installed package, so it is deliberately paranoid:
  *
- *   - the files must be exactly the gentle-pi 4.8.0 build the patch was written
+ *   - the files must be exactly the gentle-pi 4.9.0 build the patch was written
  *     against (md5), or nothing is touched;
  *   - every anchor must appear exactly once, so a partial match cannot leave half
  *     a patch behind;
@@ -29,7 +29,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** The gentle-pi release this patch is written for. */
-export const GENTLE_PI_VERSION = '4.8.0';
+export const GENTLE_PI_VERSION = '4.9.0';
 
 /** Every patched file carries this marker, which also makes the patch idempotent. */
 export const PATCH_MARKER = 'LOON banner patch';
@@ -44,7 +44,7 @@ export interface PatchEdit {
 export interface TargetSpec {
 	/** Path relative to the gentle-pi package root. */
 	file: string;
-	/** md5 of the untouched 4.8.0 build. */
+	/** md5 of the untouched 4.9.0 build. */
 	md5: string;
 	edits: PatchEdit[];
 	/** md5 of the exact bytes this version writes. */
@@ -695,14 +695,116 @@ const SHELL_MARKS_REQUEST_REPLACEMENT = [
 // The native Banner loop is left exactly as gentle-pi writes it: the 4.6.0 loop already
 // produces one row per setting with a radio per state. Replacing it was the regression.
 const SHELL_SOURCE_ANCHOR = "\t\t\tfor (const [setting, key] of [[\"Banner rose\", \"showRose\"], [\"Banner text logo\", \"showTextLogo\"]] as const) {\n\t\t\t\tfor (const enabled of [true, false]) add(\n\t\t\t\t\t() => `${setting}: ${enabled ? \"on\" : \"off\"}${banner[key] === enabled ? \" (current)\" : \"\"}`,\n\t\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\t\tasync () => {\n\t\t\t\t\t\tconst next = { ...await readBannerConfigForEdit(bannerHome), [key]: enabled };\n\t\t\t\t\t\tawait writeBannerConfig(next, bannerHome);\n\t\t\t\t\t\tbanner = next;\n\t\t\t\t\t},\n\t\t\t\t\t() => bannerPreview({ ...banner, [key]: enabled }),\n\t\t\t\t\texplicitChoice(setting, enabled ? \"on\" : \"off\", () => banner[key] === enabled),\n\t\t\t\t);\n\t\t\t}";
-const SHELL_SOURCE_ROWS = "\t\t\t// LOON banner patch v4: the source decides which banner is painted, so this row is\n\t\t\t// always live: it is the only way back from off.\n\t\t\tfor (const source of [\"loon\", \"rose\", \"off\"] as const) add(\n\t\t\t\t() => `Banner source: ${source}${loonBannerSource === source ? \" (current)\" : \"\"}`,\n\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\tasync () => { await saveLoonBannerSource(source); },\n\t\t\t\t() => source === \"rose\" ? bannerPreview(banner)\n\t\t\t\t\t: source === \"off\" ? { title: \"Banner · off (static)\", sample: \"·  pi's own header at next startup\" }\n\t\t\t\t\t: { title: \"Banner · LOON (static)\", sample: \"█  LOON header at next startup\" },\n\t\t\t\texplicitChoice(\"Banner source\", source, () => loonBannerSource === source),\n\t\t\t);\n\n\t\t\t// gentle-pi's own rose and text logo only exist while it paints: in loon mode LOON\n\t\t\t// draws and both rows govern nothing, which is what the owner called \"por las puras\".\n\t\t\tif (loonBannerSource === \"rose\") {\n\t\t\t\t\tfor (const [setting, key] of [[\"Banner rose\", \"showRose\"], [\"Banner text logo\", \"showTextLogo\"]] as const) {\n\t\t\t\t\t\tfor (const enabled of [true, false]) add(\n\t\t\t\t\t\t\t() => `${setting}: ${enabled ? \"on\" : \"off\"}${banner[key] === enabled ? \" (current)\" : \"\"}`,\n\t\t\t\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\t\t\t\tasync () => {\n\t\t\t\t\t\t\t\tconst next = { ...await readBannerConfigForEdit(bannerHome), [key]: enabled };\n\t\t\t\t\t\t\t\tawait writeBannerConfig(next, bannerHome);\n\t\t\t\t\t\t\t\tbanner = next;\n\t\t\t\t\t\t\t},\n\t\t\t\t\t\t\t() => bannerPreview({ ...banner, [key]: enabled }),\n\t\t\t\t\t\t\texplicitChoice(setting, enabled ? \"on\" : \"off\", () => banner[key] === enabled),\n\t\t\t\t\t\t);\n\t\t\t\t\t}\n\t\t\t}";
+// The row builder the customizer uses. LOON banner patch v5: it takes one optional argument
+// more - the predicate that decides whether the menu draws a row - and the view re-evaluates
+// it on every render. A row that governs nothing in the current banner source is hidden
+// instead of being left out while the menu is built.
+const SHELL_ADD_ANCHOR = [
+	'\t\t\tconst add = (label: CustomizeRow["label"], notice: string, action: () => void | false | Promise<void | false>, preview?: CustomizeRow["preview"], choice?: CustomizeRow["choice"]) => rows.push({ category, label, preview, choice, action: async () => {',
+	'\t\t\t\tif (await action() === false) return;',
+	'\t\t\t\tctx.ui.notify(notice, "info");',
+	'\t\t\t} });',
+].join('\n');
+const SHELL_ADD_REPLACEMENT = [
+	'\t\t\t// LOON banner patch v5: an optional predicate decides whether the menu draws this',
+	'\t\t\t// row. The view asks it on every render, so a row that only governs one banner',
+	'\t\t\t// source appears and disappears as the source changes. The build-time `if` this',
+	'\t\t\t// replaces was read once, so the menu kept drawing rows that governed nothing and',
+	'\t\t\t// kept hiding the ones that did.',
+	'\t\t\tconst add = (label: CustomizeRow["label"], notice: string, action: () => void | false | Promise<void | false>, preview?: CustomizeRow["preview"], choice?: CustomizeRow["choice"], visible?: CustomizeRow["visible"]) => rows.push({ category, label, preview, choice, visible, action: async () => {',
+	'\t\t\t\tif (await action() === false) return;',
+	'\t\t\t\tctx.ui.notify(notice, "info");',
+	'\t\t\t} });',
+].join('\n');
+
+// The source and the rows that hang off it. LOON banner patch v5: every source stays offered
+// - it is the only way back from off - and the rows that only govern one of them carry a
+// visible() predicate instead of being built behind an `if` that was read once.
+const SHELL_SOURCE_ROWS = [
+	'\t\t\t// LOON banner patch v5: the source decides which banner is painted, so its row is',
+	'\t\t\t// always present: it is the only way back from off. Each group below carries the',
+	'\t\t\t// predicate that decides whether the menu draws it.',
+	'\t\t\tfor (const source of ["loon", "rose", "off"] as const) add(',
+	'\t\t\t\t() => `Banner source: ${source}${loonBannerSource === source ? " (current)" : ""}`,',
+	'\t\t\t\t"Banner saved; applies at next startup.",',
+	'\t\t\t\tasync () => { await saveLoonBannerSource(source); },',
+	'\t\t\t\t() => source === "rose" ? bannerPreview(banner)',
+	'\t\t\t\t\t: source === "off" ? { title: "Banner · off (static)", sample: "·  pi\'s own header at next startup" }',
+	'\t\t\t\t\t: { title: "Banner · LOON (static)", sample: "█  LOON header at next startup" },',
+	'\t\t\t\texplicitChoice("Banner source", source, () => loonBannerSource === source),',
+	'\t\t\t);',
+	'',
+	'\t\t\t// gentle-pi\'s own rose and text logo only exist while it paints: in loon mode LOON',
+	'\t\t\t// draws and both rows govern nothing, which is what the owner called "por las puras".',
+	'\t\t\tfor (const [setting, key] of [["Banner rose", "showRose"], ["Banner text logo", "showTextLogo"]] as const) {',
+	'\t\t\t\tfor (const enabled of [true, false]) add(',
+	'\t\t\t\t\t() => `${setting}: ${enabled ? "on" : "off"}${banner[key] === enabled ? " (current)" : ""}`,',
+	'\t\t\t\t\t"Banner saved; applies at next startup.",',
+	'\t\t\t\t\tasync () => {',
+	'\t\t\t\t\t\tconst next = { ...await readBannerConfigForEdit(bannerHome), [key]: enabled };',
+	'\t\t\t\t\t\tawait writeBannerConfig(next, bannerHome);',
+	'\t\t\t\t\t\tbanner = next;',
+	'\t\t\t\t\t},',
+	'\t\t\t\t\t() => bannerPreview({ ...banner, [key]: enabled }),',
+	'\t\t\t\t\texplicitChoice(setting, enabled ? "on" : "off", () => banner[key] === enabled),',
+	'\t\t\t\t\t() => loonBannerSource === "rose",',
+	'\t\t\t\t);',
+	'\t\t\t}',
+].join('\n');
 // Appended after the native colours, so the Banner color row carries all six values.
 // Picking a named colour returns the accent to gentle-pi's palette. The alternative was
 // duplicating the row, which is how one setting ended up as two rows in the menu.
 const SHELL_COLOR_ANCHOR = "\t\t\tfor (const color of BANNER_COLORS) add(\n\t\t\t\t() => `Banner color: ${color}${banner.color === color ? \" (current)\" : \"\"}`,\n\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\tasync () => { const next = { ...await readBannerConfigForEdit(bannerHome), color }; await writeBannerConfig(next, bannerHome); banner = next; },\n\t\t\t\t() => bannerPreview({ ...banner, color }),\n\t\t\t\t{ setting: \"Banner color\", value: color, current: () => banner.color === color, hint: \"Startup banner color; applies at next startup\" },\n\t\t\t);";
-const SHELL_COLOR_REPLACEMENT = "\t\t\t// Nothing is drawn when the source is off, so no colour can govern anything.\n\t\t\tif (loonBannerSource !== \"off\") {\n\t\t\t\tfor (const color of BANNER_COLORS) add(\n\t\t\t\t\t() => `Banner color: ${color}${loonBannerColorCurrent(color) ? \" (current)\" : \"\"}`,\n\t\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\t\tasync () => { const next = { ...await readBannerConfigForEdit(bannerHome), color }; await writeBannerConfig(next, bannerHome); banner = next; await saveLoonAccent(\"banner\"); },\n\t\t\t\t\t() => bannerPreview({ ...banner, color }),\n\t\t\t\t\t{ setting: \"Banner color\", value: color, current: () => loonBannerColorCurrent(color), hint: \"Startup banner color; applies at next startup\" },\n\t\t\t\t);\n\t\t\t}";
+const SHELL_COLOR_REPLACEMENT = [
+	'\t\t\t// LOON banner patch v5: nothing is drawn when the source is off, so no colour governs',
+	'\t\t\t// anything then. The values stay in the row list and the predicate hides them, so the',
+	'\t\t\t// colours come back the moment the source paints something again.',
+	'\t\t\tfor (const color of BANNER_COLORS) add(',
+	'\t\t\t\t() => `Banner color: ${color}${loonBannerColorCurrent(color) ? " (current)" : ""}`,',
+	'\t\t\t\t"Banner saved; applies at next startup.",',
+	'\t\t\t\tasync () => { const next = { ...await readBannerConfigForEdit(bannerHome), color }; await writeBannerConfig(next, bannerHome); banner = next; await saveLoonAccent("banner"); },',
+	'\t\t\t\t() => bannerPreview({ ...banner, color }),',
+	'\t\t\t\t{ setting: "Banner color", value: color, current: () => loonBannerColorCurrent(color), hint: "Startup banner color; applies at next startup" },',
+	'\t\t\t\t() => loonBannerSource !== "off",',
+	'\t\t\t);',
+].join('\n');
 const SHELL_ACCENT_ANCHOR = "\t\t\tcategory = \"Themes\";"
-const SHELL_ACCENT_ROWS = "\t\t\t// The theme and wallpaper accents, and the mark, are settings LOON applies. While\n\t\t\t// gentle-pi paints it owns the banner colour and these govern nothing.\n\t\t\tif (loonBannerSource === \"loon\") {\n\t\t\t\t// LOON banner patch v3: the theme and wallpaper accents are two more values of\n\t\t\t\t// gentle-pi's own Banner color setting, so one row carries all six.\n\t\t\t\tadd(\n\t\t\t\t\t() => \"Banner color: theme (LOON)\",\n\t\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\t\tasync () => { await saveLoonAccent(\"theme\"); },\n\t\t\t\t\t() => ({ title: \"Theme accent (static)\", sample: \"·  the active theme's accent role\" }),\n\t\t\t\t\texplicitChoice(\"Banner color\", \"theme\", () => loonSettings.accent === \"theme\"),\n\t\t\t\t);\n\t\t\t\tadd(\n\t\t\t\t\t() => \"Banner color: wallpaper (LOON)\",\n\t\t\t\t\t\"Banner saved; applies at next startup.\",\n\t\t\t\t\tasync () => { await saveLoonAccent(\"wallpaper\"); loonWallpaperAccent = await readWallpaperAccent(); },\n\t\t\t\t\t() => loonWallpaperAccent === undefined\n\t\t\t\t\t\t? { title: \"Wallpaper accent · unavailable (static)\", sample: \"·  falls back to the theme accent\" }\n\t\t\t\t\t\t: { title: `Wallpaper accent · ${loonWallpaperAccent.hex} (static)`, sample: `\\x1b[38;2;${loonWallpaperAccent.rgb[0]};${loonWallpaperAccent.rgb[1]};${loonWallpaperAccent.rgb[2]}m█\\x1b[0m  wallpaper accent` },\n\t\t\t\t\texplicitChoice(\"Banner color\", \"wallpaper\", () => loonSettings.accent === \"wallpaper\"),\n\t\t\t\t);\n\t\t\t\t// LOON banner patch v3: the mark is LOON's own switch, grouped as one setting.\n\t\t\t\tfor (const mark of [\"on\", \"off\"] as const) add(\n\t\t\t\t\t() => `Mark: ${mark}${(loonSettings.mark === false ? \"off\" : \"on\") === mark ? \" (current)\" : \"\"}`,\n\t\t\t\t\t\"Mark saved.\",\n\t\t\t\t\tasync () => { await writeLoonSettings({ ...loonSettings, mark: mark === \"on\" }); },\n\t\t\t\t\tundefined,\n\t\t\t\t\texplicitChoice(\"Mark\", mark, () => (loonSettings.mark === false ? \"off\" : \"on\") === mark),\n\t\t\t\t);\n\t\t\t}" + "\n" + SHELL_ACCENT_ANCHOR;
+const SHELL_ACCENT_ROWS = [
+	'\t\t\t// The theme and wallpaper accents, and the mark, are settings LOON applies. While',
+	'\t\t\t// gentle-pi paints it owns the banner colour and these govern nothing, so each of these',
+	'\t\t\t// rows carries the predicate that hides it whenever the source is not loon.',
+	'\t\t\t// LOON banner patch v3: the theme and wallpaper accents are two more values of',
+	'\t\t\t// gentle-pi\'s own Banner color setting, so one row carries all six.',
+	'\t\t\tadd(',
+	'\t\t\t\t() => "Banner color: theme (LOON)",',
+	'\t\t\t\t"Banner saved; applies at next startup.",',
+	'\t\t\t\tasync () => { await saveLoonAccent("theme"); },',
+	'\t\t\t\t() => ({ title: "Theme accent (static)", sample: "·  the active theme\'s accent role" }),',
+	'\t\t\t\texplicitChoice("Banner color", "theme", () => loonSettings.accent === "theme"),',
+	'\t\t\t\t() => loonBannerSource === "loon",',
+	'\t\t\t);',
+	'\t\t\tadd(',
+	'\t\t\t\t() => "Banner color: wallpaper (LOON)",',
+	'\t\t\t\t"Banner saved; applies at next startup.",',
+	'\t\t\t\tasync () => { await saveLoonAccent("wallpaper"); loonWallpaperAccent = await readWallpaperAccent(); },',
+	'\t\t\t\t() => loonWallpaperAccent === undefined',
+	'\t\t\t\t\t? { title: "Wallpaper accent · unavailable (static)", sample: "·  falls back to the theme accent" }',
+	'\t\t\t\t\t: { title: `Wallpaper accent · ${loonWallpaperAccent.hex} (static)`, sample: `\\x1b[38;2;${loonWallpaperAccent.rgb[0]};${loonWallpaperAccent.rgb[1]};${loonWallpaperAccent.rgb[2]}m█\\x1b[0m  wallpaper accent` },',
+	'\t\t\t\texplicitChoice("Banner color", "wallpaper", () => loonSettings.accent === "wallpaper"),',
+	'\t\t\t\t() => loonBannerSource === "loon",',
+	'\t\t\t);',
+	'\t\t\t// LOON banner patch v3: the mark is LOON\'s own switch, grouped as one setting.',
+	'\t\t\tfor (const mark of ["on", "off"] as const) add(',
+	'\t\t\t\t() => `Mark: ${mark}${(loonSettings.mark === false ? "off" : "on") === mark ? " (current)" : ""}`,',
+	'\t\t\t\t"Mark saved.",',
+	'\t\t\t\tasync () => { await writeLoonSettings({ ...loonSettings, mark: mark === "on" }); },',
+	'\t\t\t\tundefined,',
+	'\t\t\t\texplicitChoice("Mark", mark, () => (loonSettings.mark === false ? "off" : "on") === mark),',
+	'\t\t\t\t() => loonBannerSource === "loon",',
+	'\t\t\t);',
+	'',
+	SHELL_ACCENT_ANCHOR,
+].join('\n');
 // Picking a named colour returns the accent to gentle-pi's palette; the alternative was
 // duplicating the row, which is how the menu ended up with two rows for one setting.
 
@@ -716,6 +818,7 @@ const SHELL_CARD_PREVIEW_ANCHOR = '\t\t\tconst cardStylePreview = { [CARD_STYLE.
 const SHELL_CARD_PREVIEW_REPLACEMENT = '\t\t\tconst cardStylePreview = { [CARD_STYLE.NEON]: "╭─ ✿ read ─╮  outlined chrome + prompt", [CARD_STYLE.FLOAT]: "▎ ✿ read  painted chrome + prompt", [CARD_STYLE.LOON]: "▎ ✿ read  flush rule, text at column 2, two columns of air" };';
 
 export const ANCHORS = {
+	shellAdd: SHELL_ADD_ANCHOR,
 	shellInit: SHELL_INIT_ANCHOR,
 	shellSource: SHELL_SOURCE_ANCHOR,
 	shellAccent: SHELL_ACCENT_ANCHOR,
@@ -774,14 +877,16 @@ export const ANCHORS = {
 export const TARGETS: TargetSpec[] = [
 	{
 		file: 'extensions/gentle-shell.ts',
-		md5: '1af7ae4c11c9080e9ceb9aa8bc3e36b1',
-		// Newest first: the 4.7.0 patch, the patch before the Agent marks, the patch before the
-		// mark row, the patch before the theme accent, then the older patched states from before
-		// the v2 rows.
-		md5PatchedV1: ['d8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
-		md5Patched: 'b34ba58f3598edc57828565bd1bc555b',
+		md5: 'c0aeb99fc24e4eddcbc560662b5c7a53',
+		// Newest first: the bytes the 4.8.0-anchored patch wrote over this build (gentle-pi
+		// updated under it, and the anchors still fitted), then the 4.7.0 patch, the patch
+		// before the Agent marks, the patch before the mark row, the patch before the theme
+		// accent, then the older patched states from before the v2 rows.
+		md5PatchedV1: ['c6515a1f5436e11168fa82422c786fdc', 'b34ba58f3598edc57828565bd1bc555b', 'd8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
+		md5Patched: 'acb41e61afbf1c3b6d204d2796c3c7dd',
 		v2Marker: 'Banner color: wallpaper',
 		edits: [
+			{ anchor: SHELL_ADD_ANCHOR, replacement: SHELL_ADD_REPLACEMENT },
 			{ anchor: SHELL_INIT_ANCHOR, replacement: SHELL_INIT_ANCHOR + '\n' + SHELL_INIT_ADDITION },
 			{ anchor: SHELL_SOURCE_ANCHOR, replacement: SHELL_SOURCE_ROWS },
 			{ anchor: SHELL_ACCENT_ANCHOR, replacement: SHELL_ACCENT_ROWS },
@@ -1394,7 +1499,7 @@ export function apply(paths: PatchPaths, targets: TargetSpec[] = TARGETS): numbe
 		}
 	}
 
-	// Every backup holds the pristine 4.8.0 bytes, so `revert` always has something
+	// Every backup holds the pristine 4.9.0 bytes, so `revert` always has something
 	// to verify against - including when this run upgraded our own earlier patch.
 	const dir = backupOriginals(paths, prepared.map(({ spec, pristine, patched }) => ({ spec, text: pristine, patched })));
 	console.log('backup: ' + dir);
@@ -1457,7 +1562,7 @@ function ourOutputs(spec: TargetSpec): string[] {
  * snapshot cannot leave the installation half restored.
  *
  * The recorded copy is used as it is: it holds whatever was installed before the patch,
- * which is the file to give back. The pinned digest of gentle-pi 4.8.0 is not the gate
+ * which is the file to give back. The pinned digest of gentle-pi 4.9.0 is not the gate
  * here either - a build that was patched over a harmless change must revert to that
  * change, not to a release this machine never had.
  */
