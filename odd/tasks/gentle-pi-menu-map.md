@@ -208,8 +208,10 @@ su `md5Patched`: sus bytes parcheados no cambiaron). `tests/fixtures/digest-line
 creció en 4 entradas con `pristine: "5.1.0"` y commit `5.1.0-repin`, de modo que se lee de
 qué versión a qué versión se movió cada digest; `pristine-digests.json` registra los
 SHA-256 de 5.1.0 y `patch-digests.json` quedó en versión 5.1.0. Nada se borró: un digest
-viejo sigue respondiendo `patched-v1`, que es lo que permite actualizar una instalación
-que siga en 4.9.0.
+viejo sigue respondiendo `patched-v1`, que es lo que permite detectar una instalación
+que siga en 4.9.0 parcheada por la versión anterior y devolverla con `revert` a su
+prístino 4.9.0; no la actualiza in situ —la vía de actualización es reinstalar
+gentle-pi 5.1.0 y aplicar el parche nuevo.
 
 ## Tasks
 
