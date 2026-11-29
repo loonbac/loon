@@ -70,8 +70,10 @@ function fakeContext(): FakeContext {
 interface FakePi {
 	commands: Map<string, { description: string; handler: unknown }>;
 	handlers: Map<string, Handler[]>;
+	toolRenderers: ((toolName: string, next: () => unknown) => unknown)[];
 	on(event: string, handler: Handler): void;
 	registerCommand(name: string, options: { description: string; handler: unknown }): void;
+	registerToolRenderer(resolver: (toolName: string, next: () => unknown) => unknown): void;
 	getCommands(): { name: string }[];
 	getThinkingLevel(): string;
 }
@@ -79,14 +81,19 @@ interface FakePi {
 function fakePi(): FakePi {
 	const commands = new Map<string, { description: string; handler: unknown }>();
 	const handlers = new Map<string, Handler[]>();
+	const toolRenderers: FakePi['toolRenderers'] = [];
 	return {
 		commands,
 		handlers,
+		toolRenderers,
 		on: (event, handler) => {
 			handlers.set(event, [...(handlers.get(event) ?? []), handler]);
 		},
 		registerCommand: (name, options) => {
 			commands.set(name, options);
+		},
+		registerToolRenderer: (resolver) => {
+			toolRenderers.push(resolver);
 		},
 		getCommands: () => [{ name: 'deploy' }, { name: 'review' }, { name: 'ship' }, { name: 'explain' }],
 		getThinkingLevel: () => 'high',
@@ -208,6 +215,32 @@ test('registers no command of its own', () => {
 	// Every setting lives in gentle-pi's menu; LOON adds no command to /commands.
 	const { pi } = boot();
 	assert.deepEqual([...pi.commands.keys()], []);
+});
+
+test('registers one tool renderer: rows for the built-ins, next() for codemode and the rest', () => {
+	const { pi, ctx } = boot();
+	assert.equal(pi.toolRenderers.length, 1);
+	const resolve = pi.toolRenderers[0] as (toolName: string, next: () => unknown) => any;
+
+	const fallback = { renderShell: 'default', renderCall: () => null, renderResult: () => null };
+	assert.equal(resolve('codemode', () => fallback), fallback, 'codemode must keep next() untouched');
+	assert.equal(resolve('mcp__srv__tool', () => fallback), fallback, 'MCP tools must keep next() untouched');
+
+	const row = resolve('read', () => fallback);
+	assert.equal(row.renderShell, 'self');
+	assert.equal(typeof row.renderCall, 'function');
+	assert.equal(typeof row.renderResult, 'function');
+
+	// The first built-in row of a run draws the header; before_agent_start hands
+	// it to the first row of the next run.
+	const theme = plainTheme();
+	const context = (toolCallId: string) => ({
+		toolCallId, cwd: '/w', isPartial: false, isError: false, expanded: false, durationMs: 0, outputPad: 0,
+	}) as never;
+	assert.equal(row.renderCall({ path: 'a.go' }, theme, context('a')).render(80).length, 2, 'header + row');
+	assert.equal(row.renderCall({ path: 'b.go' }, theme, context('b')).render(80).length, 1, 'no second header');
+	for (const handler of pi.handlers.get('before_agent_start') ?? []) handler({}, ctx);
+	assert.equal(row.renderCall({ path: 'c.go' }, theme, context('c')).render(80).length, 2, 'header again on the next run');
 });
 
 test('installs the header on session start, after the first macrotask', async () => {

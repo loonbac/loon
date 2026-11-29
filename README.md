@@ -67,6 +67,40 @@ Si no usas Pi, o lo usas sin gentle-pi, la mayor parte de este paquete no tiene 
   arranque y gentle-pi se quedó con la cabecera; el vigilante la recupera hacia los
   ~1.6 s de su vigilancia.
 
+## Las llamadas a herramientas, como filas de tabla
+
+Las herramientas integradas de pi (`bash`, `read`, `edit`, `write`, `grep`, `find`, `ls`)
+se dibujan como **una fila compacta de tabla por llamada**, con la cabecera una sola vez
+al principio de cada ciclo del agente:
+
+```
+  Tool   Command or file                         Directory        Result   Time
+  bash   ripgrep; ripgrep; ls; ripgrep; ripg …                    done       0s
+  read   sessionmanager.go                       session/         done       0s
+```
+
+- Las columnas son `Tool`, `Command or file`, `Directory`, `Result` y `Time`. En bash el
+  comando sale con sus líneas plegadas a `; `; en read/edit/write, el nombre del archivo
+  (read puede llevar `:inicio-fin`); en grep/find, el patrón; en ls, la ruta. `Directory`
+  es el directorio del archivo relativo al cwd, con `/` final. La fila nunca se sale del
+  ancho de la terminal: la columna del comando se recorta con ` …`.
+- `Result` vale `running` mientras ejecuta, `done` al terminar y `error` si falla,
+  pintado con los roles del tema (`warning`/`success`/`error`, como las tarjetas de
+  gentle-pi); `Time` sale de la duración real (`0s`, `12s`, `1m03s`) y vacía mientras corre.
+- El estilo es el de la sesión: `renderShell: "self"` sin caja de fondo, el `outputPad`
+  aplicado por la propia fila y solo roles que todos los temas de gentle-pi llevan
+  (`toolTitle`, `accent`, `muted`, `dim`, `success`, `warning`, `error`). La fila de
+  cabecera sale en `dim`, una vez por ciclo (se reinicia en `before_agent_start`) y se
+  queda estable con el primer `toolCallId` al repintar.
+- **`codemode` y todas las demás herramientas no cambian**: subagent_*, mem_*, todo,
+  las de gentle y las MCP siguen con su tarjeta habitual, porque el resolver devuelve
+  `next()` intacto para cualquier nombre que no sea uno de los siete integrados.
+- Al expandir una fila (ctrl+o) se vuelve a lo que `next()` dibujaría, así que la salida
+  completa y los diffs siguen a una tecla.
+
+Se registra con `pi.registerToolRenderer` desde `extensions/loon-startup.ts`; la
+ejecución de las herramientas no se toca, solo el dibujo.
+
 ## Comandos
 
 Ninguno. LOON no registra comandos propios: encendido y apagado, origen del acento y

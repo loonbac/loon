@@ -41,6 +41,7 @@ import {
 } from './lib/loon-config.ts';
 import { resolvePalette, type LoonTheme } from './lib/palette.ts';
 import { ACCENT_RGB, type Rgb } from './lib/accent.ts';
+import { createToolTableResolver, ToolTableRun } from './lib/tool-table.ts';
 
 /** Key of the widget drawn under the editor when gentle-pi asks for it. */
 export const WIDGET_KEY = 'loon-header';
@@ -372,6 +373,17 @@ export function createLoonExtension(pi: ExtensionAPI, deps: LoonDeps): void {
 	const health: HeaderHealth = { lastRenderAt: 0 };
 	let repairAttempted = false;
 	let repairReport: RepairReport | undefined;
+	// The tool table: one compact row per built-in tool call, its header owned by
+	// the first row of each agent run. Rendering only — execution stays pi's, and
+	// codemode/every other tool keeps whatever the remaining resolvers draw. The
+	// resolver API is probed structurally, as gentle-pi does for its bash card:
+	// hosts without it keep pi's native tool rendering.
+	const toolTableRun = new ToolTableRun();
+	const renderHost = pi as typeof pi & { registerToolRenderer?: (resolver: ReturnType<typeof createToolTableResolver>) => void };
+	if (typeof renderHost.registerToolRenderer === 'function') {
+		renderHost.registerToolRenderer(createToolTableResolver(toolTableRun));
+		pi.on('before_agent_start', () => toolTableRun.reset());
+	}
 
 	const cancelPending = () => {
 		if (timer !== undefined) clearTimeout(timer);
