@@ -6,7 +6,7 @@
  *
  * This edits another installed package, so it is deliberately paranoid:
  *
- *   - the files must be exactly the gentle-pi 4.9.0 build the patch was written
+ *   - the files must be exactly the gentle-pi 5.1.0 build the patch was written
  *     against (md5), or nothing is touched;
  *   - every anchor must appear exactly once, so a partial match cannot leave half
  *     a patch behind;
@@ -29,7 +29,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** The gentle-pi release this patch is written for. */
-export const GENTLE_PI_VERSION = '4.9.0';
+export const GENTLE_PI_VERSION = '5.1.0';
 
 /** Every patched file carries this marker, which also makes the patch idempotent. */
 export const PATCH_MARKER = 'LOON banner patch';
@@ -44,7 +44,7 @@ export interface PatchEdit {
 export interface TargetSpec {
 	/** Path relative to the gentle-pi package root. */
 	file: string;
-	/** md5 of the untouched 4.9.0 build. */
+	/** md5 of the untouched 5.1.0 build. */
 	md5: string;
 	edits: PatchEdit[];
 	/** md5 of the exact bytes this version writes. */
@@ -853,13 +853,15 @@ export const ANCHORS = {
 export const TARGETS: TargetSpec[] = [
 	{
 		file: 'extensions/gentle-shell.ts',
-		md5: 'c0aeb99fc24e4eddcbc560662b5c7a53',
-		// Newest first: the live-row patch this one replaces, the bytes the 4.8.0-anchored patch
+		md5: '23dd2dff9a85eafe63a2e90c89c58f32',
+		// Newest first: the 5.1.0 re-pin (same 14 anchors, which all still occur exactly once in
+		// the pristine 5.1.0 build, so the bytes this version writes moved with the build), then
+		// the live-row patch this one replaces, the bytes the 4.8.0-anchored patch
 		// wrote over this build (gentle-pi updated under it, and the anchors still fitted), then
 		// the 4.7.0 patch, the patch before the Agent marks, the patch before the mark row, the
 		// patch before the theme accent, then the older patched states from before the v2 rows.
-		md5PatchedV1: ['acb41e61afbf1c3b6d204d2796c3c7dd', 'c6515a1f5436e11168fa82422c786fdc', 'b34ba58f3598edc57828565bd1bc555b', 'd8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
-		md5Patched: 'a8d0b28a16894dc878b5f5c8f78882f1',
+		md5PatchedV1: ['a8d0b28a16894dc878b5f5c8f78882f1', 'acb41e61afbf1c3b6d204d2796c3c7dd', 'c6515a1f5436e11168fa82422c786fdc', 'b34ba58f3598edc57828565bd1bc555b', 'd8627700bbbd1d71023998dd550241fe', '1516e9b3dccdc134747411e2b931fec6', '871cf1d257931ed743fd6067fd9819fa', '9c77666b43b7aa6fbe3f761dee03d624', 'bc7197600a9f1482ed4e86bd1119b4d8', '7da141c898257cf56230f735fe4c553e', 'ec03598026098aefe27e1cd4dcfe7393', 'b12919486a662d03f1587ee719d0bd73', 'f389ce976bc0a92e65b5d2f9e9b5dd3d', '24763fed19449f3a4e31a52bbe1be72e', '8ae96c97de14436e9755608a81579441', 'b808107af050aa1778410fefa67974df', '945363c38d21403cce653143e0305a6a', '3075925c2f5ac762bf8a545e1ee33915', 'cf86ef5ca39a5e1d4135e01b379b469c', 'd3c362b675260233fd87ac0850f608bd', '14bc306579491b3fcaa496c147724bb8', '2bc6883c2ad02abea7d7c8e4c6ca2c42'],
+		md5Patched: 'b92dd6df569ec699e009c54e4aa53c49',
 		v2Marker: 'Banner color: wallpaper',
 		edits: [
 			{ anchor: SHELL_ADD_ANCHOR, replacement: SHELL_ADD_REPLACEMENT },
@@ -885,6 +887,8 @@ export const TARGETS: TargetSpec[] = [
 		// label can choose a shorter wording instead of being cut mid-word.
 		file: 'lib/visual-customize-view.ts',
 		md5: '796675ca3e18faf5c575d91317859706',
+		// Byte-identical in 5.1.0, so the patched bytes are the same too and md5PatchedV1
+		// keeps its 4.9.0-era entries only.
 		md5Patched: '1b9b18381a4481b0dbdcff82bb296c57',
 		md5PatchedV1: ['506ab79c84daadff5925d7ef28a87677', '23bb9997b474842fe5f2a4d652c4178b'],
 		edits: [
@@ -894,12 +898,14 @@ export const TARGETS: TargetSpec[] = [
 	},
 	{
 		file: 'extensions/startup-banner.ts',
-		md5: '7a1217b367cc94db2dbabb7405be2123',
+		md5: '118a44346e3ea28e15256749fd0e8a53',
 		// 4.7.0 rewrote the file around the anchors, so its patched bytes moved with it
 		// even though the guard itself did not change. The guard now covers every source
-		// LOON can read, so the patched bytes moved again.
-		md5Patched: '457d704282bdfc88a5e0a8be5e11ed8c',
-		md5PatchedV1: ['c30e8e28c87adb61e24734c073b9aa94', '5d10cdb23b6c660d96bfd0d45f8a74df', '79167d2ce9c12de796f7c751778d0b18'],
+		// LOON can read, so the patched bytes moved again. 5.1.0 moved the BannerConfig
+		// types to lib/banner-config.ts and added isChildSession(), both outside the
+		// anchors, so the patched bytes moved with the build once more.
+		md5Patched: 'c211eda886c854edc190474162e4a0c9',
+		md5PatchedV1: ['457d704282bdfc88a5e0a8be5e11ed8c', 'c30e8e28c87adb61e24734c073b9aa94', '5d10cdb23b6c660d96bfd0d45f8a74df', '79167d2ce9c12de796f7c751778d0b18'],
 		edits: [
 			{ anchor: BANNER_EVENT_ANCHOR, replacement: BANNER_EVENT_REPLACEMENT },
 			{ anchor: BANNER_CONFIG_ANCHOR, replacement: BANNER_CONFIG_ANCHOR + '\n' + BANNER_CONFIG_ADDITION },
@@ -911,9 +917,12 @@ export const TARGETS: TargetSpec[] = [
 		// identity the title row and the status bar paint leads with the same rose, and
 		// drops it under the same theme.
 		file: 'lib/shell-bar.ts',
-		md5: 'd10c723accc0f7dd5b9b67137cf72cb5',
-		md5Patched: '463dc5244c1f6eaf0b3cea2b97dce1aa',
-		md5PatchedV1: ['aed8ecf4e15ee2cc3f5e664fb0f6aced', '2ddbe9f15fe16552ff98d0dd9ac17ff6', '5b43e3127eae0024d45b21eec34b1a95', '36afe7b323c27f7c2753a22d08cb57fa', 'c4392741927c8da26d0b9d24142e3a41'],
+		md5: 'd9f1ba2b5f15958359557f19d576873b',
+		// 5.1.0 added the context-headroom segment and reworked the stage cascade, all
+		// outside the anchored brand/usage/margin regions, so the patched bytes moved
+		// with the build.
+		md5Patched: '9c290afc4c0f67261d2a0a0253fb1fda',
+		md5PatchedV1: ['463dc5244c1f6eaf0b3cea2b97dce1aa', 'aed8ecf4e15ee2cc3f5e664fb0f6aced', '2ddbe9f15fe16552ff98d0dd9ac17ff6', '5b43e3127eae0024d45b21eec34b1a95', '36afe7b323c27f7c2753a22d08cb57fa', 'c4392741927c8da26d0b9d24142e3a41'],
 		edits: [
 			{ anchor: SHELL_BAR_BRAND_ANCHOR, replacement: SHELL_BAR_BRAND_ANCHOR + '\n\n' + SHELL_BAR_BRAND_ADDITION },
 			// The identity row and the status bar's project extra lead with the same rose.
@@ -933,9 +942,11 @@ export const TARGETS: TargetSpec[] = [
 	{
 		// Card style loon: lib/shell-card.ts
 		file: 'lib/shell-card.ts',
-		md5: '2faa9cdac2e2358e5950a82d068708b4',
-		md5Patched: 'a3abcf04ed66f2dc092284cd2b3df2f6',
-		md5PatchedV1: ['7645215425b4c59bd3bbdf90fde97dbc', '8f3460ef6d3a5222d7a26662bb46b642', '8dbecc2f2ac057b87ce5c344d7ba5241'],
+		md5: 'ff25d76d3108c169eb88a4a57aa280d7',
+		// 5.1.0 added CardFrame/cachedCard above the style block; every anchor still sits
+		// where it was, so the patched bytes moved with the build.
+		md5Patched: '7e216a4453c0a7180e63d403fd827de4',
+		md5PatchedV1: ['a3abcf04ed66f2dc092284cd2b3df2f6', '7645215425b4c59bd3bbdf90fde97dbc', '8f3460ef6d3a5222d7a26662bb46b642', '8dbecc2f2ac057b87ce5c344d7ba5241'],
 		edits: [
 			{ anchor: SHELL_CARD_1_ANCHOR, replacement: SHELL_CARD_1_REPLACEMENT },
 			{ anchor: SHELL_CARD_2_ANCHOR, replacement: SHELL_CARD_2_REPLACEMENT },
@@ -955,6 +966,7 @@ export const TARGETS: TargetSpec[] = [
 		// Card style loon: lib/card-style-policy.ts
 		file: 'lib/card-style-policy.ts',
 		md5: '2833f69f68273d351a09fd1d39424756',
+		// Byte-identical in 5.1.0.
 		md5Patched: '874f4ca140cf3c951af7f3403a57b4ee',
 		edits: [
 			{ anchor: CARD_STYLE_POLICY_1_ANCHOR, replacement: CARD_STYLE_POLICY_1_REPLACEMENT },
@@ -964,7 +976,8 @@ export const TARGETS: TargetSpec[] = [
 		// Card style loon: lib/shell-prompt.ts
 		file: 'lib/shell-prompt.ts',
 		md5: 'b378f18732ac26107f20879f1254c83c',
-		// Newest first: the 4.7.0 patch, then the patched states from before the v2 rows.
+		// Byte-identical in 5.1.0, so the patched bytes are the same too. Newest first:
+		// the 4.7.0 patch, then the patched states from before the v2 rows.
 		md5Patched: 'd09dac2e3593d8921b93bb76e3b39451',
 		md5PatchedV1: ['0b550a34c72851380e40252881f2f7f2', 'a86e804371554af8653442886919ed1c', 'afcd1b6ec35d955b45a565c2a5eb433b', '993a7f2237db3eb718b9d6ab05591bf1', 'fa3cc52522ee55195f48ceeee9c47259', '040c2b8c8ca1f727aa937ca6e5204375', '0618298301450ad9811a4d7b287bc3cd', '2174a62f342df42f37d2a78b53b2a9e0', '6ed83675ab5a63201df8ea38867cee8d', '5bd10c1347200edb2f181e7631e67b52', '0d07a750ae6162d2c8bbfbda7760e55f', 'ddb8bd748ae664cb28f9f0307e0917e5'],
 		edits: [
@@ -1476,7 +1489,7 @@ export function apply(paths: PatchPaths, targets: TargetSpec[] = TARGETS): numbe
 		}
 	}
 
-	// Every backup holds the pristine 4.9.0 bytes, so `revert` always has something
+	// Every backup holds the pristine 5.1.0 bytes, so `revert` always has something
 	// to verify against - including when this run upgraded our own earlier patch.
 	const dir = backupOriginals(paths, prepared.map(({ spec, pristine, patched }) => ({ spec, text: pristine, patched })));
 	console.log('backup: ' + dir);
@@ -1539,7 +1552,7 @@ function ourOutputs(spec: TargetSpec): string[] {
  * snapshot cannot leave the installation half restored.
  *
  * The recorded copy is used as it is: it holds whatever was installed before the patch,
- * which is the file to give back. The pinned digest of gentle-pi 4.9.0 is not the gate
+ * which is the file to give back. The pinned digest of gentle-pi 5.1.0 is not the gate
  * here either - a build that was patched over a harmless change must revert to that
  * change, not to a release this machine never had.
  */

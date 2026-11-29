@@ -1,9 +1,10 @@
 {
-	"version": "4.9.0",
+	"version": "5.1.0",
 	"targets": {
 		"extensions/gentle-shell.ts": {
-			"md5Patched": "a8d0b28a16894dc878b5f5c8f78882f1",
+			"md5Patched": "b92dd6df569ec699e009c54e4aa53c49",
 			"md5PatchedV1": [
+				"a8d0b28a16894dc878b5f5c8f78882f1",
 				"acb41e61afbf1c3b6d204d2796c3c7dd",
 				"c6515a1f5436e11168fa82422c786fdc",
 				"b34ba58f3598edc57828565bd1bc555b",
@@ -35,16 +36,18 @@
 			]
 		},
 		"extensions/startup-banner.ts": {
-			"md5Patched": "457d704282bdfc88a5e0a8be5e11ed8c",
+			"md5Patched": "c211eda886c854edc190474162e4a0c9",
 			"md5PatchedV1": [
+				"457d704282bdfc88a5e0a8be5e11ed8c",
 				"c30e8e28c87adb61e24734c073b9aa94",
 				"5d10cdb23b6c660d96bfd0d45f8a74df",
 				"79167d2ce9c12de796f7c751778d0b18"
 			]
 		},
 		"lib/shell-bar.ts": {
-			"md5Patched": "463dc5244c1f6eaf0b3cea2b97dce1aa",
+			"md5Patched": "9c290afc4c0f67261d2a0a0253fb1fda",
 			"md5PatchedV1": [
+				"463dc5244c1f6eaf0b3cea2b97dce1aa",
 				"aed8ecf4e15ee2cc3f5e664fb0f6aced",
 				"2ddbe9f15fe16552ff98d0dd9ac17ff6",
 				"5b43e3127eae0024d45b21eec34b1a95",
@@ -53,8 +56,9 @@
 			]
 		},
 		"lib/shell-card.ts": {
-			"md5Patched": "a3abcf04ed66f2dc092284cd2b3df2f6",
+			"md5Patched": "7e216a4453c0a7180e63d403fd827de4",
 			"md5PatchedV1": [
+				"a3abcf04ed66f2dc092284cd2b3df2f6",
 				"7645215425b4c59bd3bbdf90fde97dbc",
 				"8f3460ef6d3a5222d7a26662bb46b642",
 				"8dbecc2f2ac057b87ce5c344d7ba5241"

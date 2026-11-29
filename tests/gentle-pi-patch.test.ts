@@ -44,18 +44,18 @@ const shellFixture = ['// head', ANCHORS.shellInit, '// between', ANCHORS.shellS
 const bannerFixture = ['// head', ANCHORS.bannerEvent, '// body', ANCHORS.bannerConfig, '// tail'].join('\n');
 
 test('the patch targets the gentle-pi build it was written for', () => {
-	assert.equal(GENTLE_PI_VERSION, '4.9.0');
+	assert.equal(GENTLE_PI_VERSION, '5.1.0');
 	assert.deepEqual(
 		TARGETS.map((target) => [target.file, target.md5]),
 		[
-			['extensions/gentle-shell.ts', 'c0aeb99fc24e4eddcbc560662b5c7a53'],
+			['extensions/gentle-shell.ts', '23dd2dff9a85eafe63a2e90c89c58f32'],
 			// The view is patched only to hand each row the width it really has.
 			['lib/visual-customize-view.ts', '796675ca3e18faf5c575d91317859706'],
-			['extensions/startup-banner.ts', '7a1217b367cc94db2dbabb7405be2123'],
+			['extensions/startup-banner.ts', '118a44346e3ea28e15256749fd0e8a53'],
 			// The header bar's brand gives way to a theme LOON generated.
-			['lib/shell-bar.ts', 'd10c723accc0f7dd5b9b67137cf72cb5'],
+			['lib/shell-bar.ts', 'd9f1ba2b5f15958359557f19d576873b'],
 			// Card style loon: the enum and the geometry that cards, panels and the bar read.
-			['lib/shell-card.ts', '2faa9cdac2e2358e5950a82d068708b4'],
+			['lib/shell-card.ts', 'ff25d76d3108c169eb88a4a57aa280d7'],
 			['lib/card-style-policy.ts', '2833f69f68273d351a09fd1d39424756'],
 			// The prompt band picks its geometry by style name, so loon needs this file too.
 			['lib/shell-prompt.ts', 'b378f18732ac26107f20879f1254c83c'],
@@ -509,7 +509,7 @@ test('a drifted target is refused with the file, the anchor and the address to f
 		assert.ok(output.includes(target.file), target.file + ': the failure does not name the target');
 		assert.ok(output.includes(spec.md5), target.file + ': the failure does not print the expected md5');
 		assert.ok(output.includes(md5(drifted)), target.file + ': the failure does not print the md5 it found');
-		assert.ok(output.includes('pinned to 4.9.0'), target.file + ': the failure does not name the pinned version');
+		assert.ok(output.includes('pinned to ' + GENTLE_PI_VERSION), target.file + ': the failure does not name the pinned version');
 		assert.ok(output.includes('nothing was written'), target.file + ': the failure does not say nothing was written');
 		assert.ok(
 			output.includes('scripts/gentle-pi-patch.ts:'),
@@ -741,7 +741,7 @@ test('check shows the installed version beside the pinned one', async () => {
 	// Visible before anyone tries to apply, which is the whole point of check: the build
 	// is not the pinned one, the anchors are intact, so it is patchable and untested.
 	assert.match(output, /gentle-pi installed: 4\.8\.1/);
-	assert.match(output, /patch pinned to 4\.9\.0/);
+	assert.match(output, new RegExp('patch pinned to ' + GENTLE_PI_VERSION));
 	assert.match(output, /not the build this patch was written against/);
 	assert.match(output, /extensions\/gentle-shell\.ts: clean \(anchors intact: \d+ checked; md5 [0-9a-f]{32} is not the pinned [0-9a-f]{32}/);
 	assert.equal(code, 0, 'check reports, it does not fail the shell');

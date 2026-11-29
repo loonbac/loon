@@ -170,6 +170,47 @@ Si algún día se quiere que esos 21 también corran en la caja, hace falta inst
 (`visual-customization.json` y `banner.json`) y no necesita cambios: sus claves no se
 movieron en 4.6.0.
 
+## Reancolado a gentle-pi 5.1.0 (T8 de `live-rose-banner.md`): cero anclas movidas
+
+Medido sobre el build prístino 5.1.0, no sobre la instalación parcheada. El prístino 5.1.0
+se resolvió del tarball `gentle-pi-5.1.0.tgz` de la caché de npm (`~/.npm/_cacache`,
+integrity `sha512-qAgbuUDdFF7fTHnPpV4f17wJmjDAAe3O7ax19BkOkJya8km6EBt0EZNcRnnELGX7zBcZFJs8aOIICVMIXAFEIg==`;
+el `resolved` del package-lock de `~/.pi/agent/npm` apunta a ese mismo URL) y se cotejó
+contra el respaldo `~/.pi/agent/backups/gentle-pi-banner-patch-20261127170704`, cuyo
+manifiesto registra los mismos md5 prístinos.
+
+| Medición | Resultado |
+| --- | --- |
+| Anclas que aparecen exactamente una vez en cada destino prístino 5.1.0 | **54 de 54** — ninguna se movió |
+| `patchText(prístino 5.1.0, target)` comparado con el archivo instalado | idéntico byte a byte en **7/7** (md5 coincidente) |
+| Archivos idénticos byte a byte entre 4.9.0 y 5.1.0 | 3: `lib/visual-customize-view.ts`, `lib/card-style-policy.ts`, `lib/shell-prompt.ts` |
+| Archivos con bytes distintos 4.9.0 → 5.1.0 | 4, todos fuera de las regiones ancladas (abajo) |
+| Piezas de LOON presentes upstream en 5.1.0 | **ninguna** — no se retira ningún parche |
+
+Qué cambió en 5.1.0 y por qué ningún ancla se tocó:
+
+| Archivo | Qué cambió en 5.1.0 | Por qué el ancla sigue en su sitio lógico |
+| --- | --- | --- |
+| `extensions/startup-banner.ts` | `BannerConfig`/`BANNER_COLORS` se trasladaron a `lib/banner-config.ts` (re-exportados) y la guarda de hijos rpc pasó a `isChildSession()` | Los dos anclas (`pi.on("session_start"…` y `const bannerConfig = await readBannerConfig();`) están intactos; la guarda de la rosa (L6) es justo ahí donde iba |
+| `lib/shell-bar.ts` | Segmento `contextHeadroom` en el modelo y rework de la cascada de etapas derecha (`contextSegments`, `counterStages`) | Los anclas viven en la marca, la identidad, el uso y los márgenes; la cascada izquierda que medimos en 4.6.0 no se tocó |
+| `lib/shell-card.ts` | `CardFrame`/`cachedCard` añadidos sobre el bloque de estilos | `CARD_STYLE`, `cardStyle()`, `paintFloat`, los márgenes y los glifos de cabecera siguen byte a byte |
+| `extensions/gentle-shell.ts` | Git en worker (`shell-git-worker.ts`), política tps, umbral de compactación, clave de stats | Las filas del menú, el `add(`, el ratón y el cableado de marcas de agente no cambiaron |
+
+Por qué `check` decía `different-version` con anclas a 0: medía sobre los archivos
+**instalados ya parcheados** (el parche sobrevivió a la actualización porque encajaba
+entero), donde las anclas ya fueron sustituidas. Sobre el prístino 5.1.0 encajan todas.
+La guarda de la rosa de `startup-banner.ts` sí está instalada en la 5.1.0 real.
+
+Digestos, solo añadiendo: pin a `5.1.0`; los md5 prístinos son los del build 5.1.0; cada
+`md5Patched` se recomputó aplicando las mismas 54 anclas al prístino 5.1.0, y los cuatro
+md5 de 4.9.0 pasaron al frente de `md5PatchedV1` (los tres archivos inalterados conservan
+su `md5Patched`: sus bytes parcheados no cambiaron). `tests/fixtures/digest-lineage.json`
+creció en 4 entradas con `pristine: "5.1.0"` y commit `5.1.0-repin`, de modo que se lee de
+qué versión a qué versión se movió cada digest; `pristine-digests.json` registra los
+SHA-256 de 5.1.0 y `patch-digests.json` quedó en versión 5.1.0. Nada se borró: un digest
+viejo sigue respondiendo `patched-v1`, que es lo que permite actualizar una instalación
+que siga en 4.9.0.
+
 ## Tasks
 
 | ID | Specs | Ruta | Commit |

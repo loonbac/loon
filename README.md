@@ -311,11 +311,10 @@ node --experimental-strip-types scripts/gentle-pi-patch.ts apply
 node --experimental-strip-types scripts/gentle-pi-patch.ts revert
 ```
 
-Qué cambia, siete archivos, cada uno por una razón, contra **gentle-pi 4.9.0**. Son **54
-anclas**: las 53 probadas en 4.8.0 siguen en su sitio y se añadió una, el constructor de
-filas de `/gentle:customize`, para dar a cada fila un predicado `visible()` que la vista
-reevalúa en cada render. Frente a 4.8.0, solo `extensions/gentle-shell.ts` cambió de bytes;
-los otros seis archivos son idénticos. Cada ancla movida está justificada en
+Qué cambia, siete archivos, cada uno por una razón, contra **gentle-pi 5.1.0**. Son **54
+anclas**: frente a 4.9.0 ninguna se movió — las 54 aparecen exactamente una vez en el build
+prístino 5.1.0 (los cuatro archivos que cambiaron de bytes lo hicieron fuera de las
+regiones ancladas; véase `odd/tasks/gentle-pi-menu-map.md`). Cada ancla movida está justificada en
 `odd/tasks/gentle-pi-menu-map.md` y la nueva, en `odd/tasks/live-rose-banner.md`. `check`
 nombra cualquier ancla que falte y el parche **se niega antes de escribir nada**: no hay
 aplicación parcial.
@@ -373,7 +372,7 @@ Semántica:
 | `rose` | la rosa de LOON, pintada en el acto con el color de `banner.json` |
 | `off` | nadie: la cabecera propia de pi |
 
-La herramienta no exige que el archivo sea exactamente la compilación 4.9.0 contra la que
+La herramienta no exige que el archivo sea exactamente la compilación 5.1.0 contra la que
 fue escrita: exige que cada ancla aparezca exactamente una vez. Un cambio de gentle-pi que
 no toque ningún ancla no la detiene; uno que mueva un ancla sí, y entonces lo dice con el
 detalle de abajo. Además,
@@ -595,7 +594,7 @@ gentle-pi se actualiza. La respuesta son dos reglas, y la primera es la que impo
   una compilación distinta de la probada se permite y se avisa:
 
   ```
-  gentle-pi 5.0.0: 54 anchors intact, version not tested (this patch was written against 4.9.0)
+  gentle-pi 5.2.0: 54 anchors intact, version not tested (this patch was written against 5.1.0)
   ```
 
 - **Si el cambio toca un ancla, el parche se rompe a propósito.** No aplica nada (salida
@@ -604,7 +603,7 @@ gentle-pi se actualiza. La respuesta son dos reglas, y la primera es la que impo
   ```
   lib/shell-bar.ts: not the build this patch was written against
     md5:      expected c5b38192…, found e119c8be…
-    version:  installed 5.0.0 · patch pinned to 4.9.0
+    version:  installed 5.2.0 · patch pinned to 5.1.0
     anchor:   scripts/gentle-pi-patch.ts:232 (shellBarStagesTail) occurs 0 time(s), expected 1
       expected: [brand, location, withProfile],
       found:    line 282: const withProfile = model.profile ? `${withEffort} …
@@ -621,7 +620,7 @@ reemplazo tiene que haber caído exactamente una vez.
 node --experimental-strip-types scripts/gentle-pi-patch.ts check
 ```
 
-Deshacer no depende del md5 de gentle-pi 4.9.0: cada respaldo guarda el archivo que había
+Deshacer no depende del md5 de gentle-pi 5.1.0: cada respaldo guarda el archivo que había
 antes y el md5 de lo que el parche escribió, así que `revert` devuelve exactamente el
 archivo que estaba ahí—aunque no fuera la versión probada—y se niega si lo instalado ya no
 es lo que este parche escribió, porque entonces lo que hay es de otra persona.
