@@ -1,11 +1,11 @@
 {
-	"version": "4.8.0",
+	"version": "5.1.0",
 	"files": {
-		"extensions/gentle-shell.ts": "1374256445ee87b445780adf250645666e6a06269f38f52ee6d11382eefd0b80",
+		"extensions/gentle-shell.ts": "4f8e633072dddf0356508c1cb0417fae507cd23fd0a087507be7c76e43dd4922",
 		"lib/visual-customize-view.ts": "21ab31a271a7cf10d9bf178c6f5d8294674c316c85651a0ec799dce67ffb8e38",
-		"extensions/startup-banner.ts": "30dd7ff00c462c69ea90eb2c02aed93fa2e17721c3de20a87a0567fee30c5920",
-		"lib/shell-bar.ts": "80fbf152887840527b240c1b485fa2a01013fc1f00500a1236797bc229bbbef8",
-		"lib/shell-card.ts": "37de5e2877b702573dae47f2d25f9cbad072b222d9c4ba876fc381afeecf1b06",
+		"extensions/startup-banner.ts": "a056c3c27a43c353a79d38e47fa2d70aff97edaf64c5394537de2c3194e67b09",
+		"lib/shell-bar.ts": "3ae4ce4bf7ce6518f2d2fe4ff425e232698b6e383feb2afcae001f44f9ab21c1",
+		"lib/shell-card.ts": "585640e1f2a4aa78943b35fc74c72b655efd3aa3488a9afce0400a815a02798c",
 		"lib/card-style-policy.ts": "ab9a1c62fe0750245e5901d4ddc3b722b1bbe348f2efd4209690cf4e9ddd33c8",
 		"lib/shell-prompt.ts": "bbee91f836842d0c52d3f2c4372674393ba3127f469b2d6972e853e89c381d98"
 	}
